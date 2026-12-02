@@ -6021,23 +6021,75 @@ function logout() {
         licenseModalEl.remove();
     }
 
-    // Null-guard the login fields
+    // Clear + reactivate login fields so the next user can type without a hard refresh
+    try { showLoading(false); } catch (_) {}
+    document.querySelectorAll('.loading-overlay, #loadingOverlay, .modal-backdrop').forEach(function (el) {
+        try { el.remove(); } catch (_) {}
+    });
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
+    document.body.style.removeProperty('pointer-events');
+
     const loginPass = document.getElementById('loginPassword');
-    if (loginPass) loginPass.value = '';
     const loginUser = document.getElementById('loginUsername');
-    if (loginUser) loginUser.value = '';
+    const loginForm = document.getElementById('loginForm');
+    [loginUser, loginPass].forEach(function (el) {
+        if (!el) return;
+        el.value = '';
+        el.disabled = false;
+        el.readOnly = false;
+        el.removeAttribute('disabled');
+        el.removeAttribute('readonly');
+        el.style.pointerEvents = 'auto';
+        el.style.opacity = '1';
+        el.tabIndex = 0;
+    });
+    if (loginForm) {
+        loginForm.style.pointerEvents = 'auto';
+        Array.prototype.forEach.call(loginForm.querySelectorAll('input, button, select, textarea'), function (el) {
+            el.disabled = false;
+            el.removeAttribute('disabled');
+            el.style.pointerEvents = 'auto';
+        });
+    }
 
     const appMain = document.getElementById('appMain');
     if (appMain) appMain.style.display = 'none';
     const loginScreen = document.getElementById('loginScreen');
-    if (loginScreen) loginScreen.style.display = 'flex';
+    if (loginScreen) {
+        loginScreen.style.display = 'flex';
+        loginScreen.style.pointerEvents = 'auto';
+    }
 
-    _cleanupModals();
+    // Soft cleanup — do not dispose every modal instance (that can leave UI inert)
+    try {
+        const signOutModal = document.getElementById('signOutModal');
+        if (signOutModal && typeof bootstrap !== 'undefined') {
+            const inst = bootstrap.Modal.getInstance(signOutModal);
+            if (inst) inst.hide();
+        }
+    } catch (_) {}
+    document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
 
     if (window._chatUnsubscribe) {
         try { window._chatUnsubscribe(); } catch (_) {}
         window._chatUnsubscribe = null;
     }
+
+    // Focus username for the next login (after paint)
+    setTimeout(function () {
+        try {
+            if (typeof window.reactivateLoginFields === 'function') window.reactivateLoginFields();
+        } catch (_) {}
+        const u = document.getElementById('loginUsername');
+        if (u) {
+            try { u.focus(); u.select(); } catch (_) {}
+        }
+    }, 50);
 }
 
 async function loadStations() {
@@ -17914,16 +17966,24 @@ console.log('Part 11 loaded – License Manager for Super Admin');
             Object.keys(window.pageRenderers).sort().join(', ')
         );
 
-        if (missing.length) {
-            console.error('❌ Missing render functions:', missing.join(', '));
-            // Surface the problem visibly so devs catch it immediately
+        // Pages intentionally registered in a later script (Part 13) — do not toast these at boot
+        var lateOk = { suppliers: true };
+        var hardMissing = missing.filter(function (m) {
+            var page = String(m).split(' ')[0];
+            return !lateOk[page];
+        });
+        if (hardMissing.length) {
+            console.error('❌ Missing render functions:', hardMissing.join(', '));
             try {
                 if (typeof toast === 'function') {
-                    toast('⚠️ ' + missing.length + ' page(s) missing a renderer. Check the console.', 'danger');
+                    toast('⚠️ ' + hardMissing.length + ' page(s) missing a renderer. Check the console.', 'danger');
                 }
             } catch (_) {}
         } else {
-            console.log('🚀 Launch build — all menu pages registered');
+            if (missing.length) {
+                console.log('⏳ Deferred page(s) will register in a later part:', missing.join(', '));
+            }
+            console.log('🚀 Launch build — all critical menu pages registered');
         }
     } catch (e) {
         console.warn('Page registry safety net failed:', e);
@@ -18335,6 +18395,37 @@ console.log('✅ Part 13: renderSuppliers registered');
         setTimeout(wire, 0);
     }
     window.addEventListener('load', function () { setTimeout(wire, 100); });
+    // Re-arm login fields whenever the login screen is shown again (logout / switch user)
+    window.reactivateLoginFields = wire;
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && !state.user) setTimeout(wire, 30);
+    });
+})();
+
+// Quiet re-check of page registry after late registrations (e.g. suppliers)
+(function quietReregister() {
+    try {
+        if (typeof window.pageRenderers !== 'object' || !window.pageRenderers) window.pageRenderers = {};
+        var late = [
+            ['suppliers', 'renderSuppliers'],
+            ['dashboard', 'renderDashboard'],
+            ['reports', 'renderReports'],
+            ['licenses', 'renderLicenses']
+        ];
+        late.forEach(function (pair) {
+            var page = pair[0], fnName = pair[1];
+            if (!window.pageRenderers[page] && typeof window[fnName] === 'function') {
+                window.pageRenderers[page] = window[fnName];
+            }
+        });
+        if (typeof registerPageRenderer === 'function' && typeof renderSuppliers === 'function') {
+            registerPageRenderer('suppliers', renderSuppliers);
+        }
+        if (typeof registerPageRenderer === 'function' && typeof renderDashboard === 'function') {
+            registerPageRenderer('dashboard', renderDashboard);
+        }
+        console.log('✅ Page registry refreshed after Part 13 (' + Object.keys(window.pageRenderers).length + ' pages)');
+    } catch (e) { console.warn(e); }
 })();
 
 console.log('Part 13 loaded – Suppliers + Modal guard + Login safety');
