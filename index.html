@@ -2299,7 +2299,7 @@
             font-weight: 600;
         }
         .license-banner.bg-warning { background: #ffc107 !important; color: #000 !important; }
-        .history-modal .modal-dialog { max-width: 800px; }
+        .history-modal .modal-dialog { max-width: 1100px; }
         .offload-row td { vertical-align: middle; }
         .offload-row .offload-line-total { font-weight: 600; }
         #offloadTable tfoot td { border-top: 2px solid #333; }
@@ -3941,7 +3941,7 @@
     </div>
 
     <div class="modal fade" id="voucherModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white"><h5 class="modal-title"><i class="bi bi-receipt"></i> Voucher</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body" id="voucherModalBody"><div class="text-center py-3"><div class="spinner"></div></div></div>
@@ -3962,7 +3962,7 @@
 
     <!-- Inventory History Modal -->
     <div class="modal fade history-modal" id="historyModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-secondary text-white"><h5 class="modal-title"><i class="bi bi-clock-history"></i> Inventory Item History</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body" id="historyModalBody"><div class="text-center py-3"><div class="spinner"></div></div></div>
@@ -3989,7 +3989,7 @@
 
     <!-- Supplier / Customer Statement Modal -->
     <div class="modal fade" id="statementModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white"><h5 class="modal-title"><i class="bi bi-receipt"></i> Account Statement</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
                 <div class="modal-body" id="statementModalBody"><div class="text-center py-3"><div class="spinner"></div></div></div>
@@ -8082,7 +8082,31 @@ async function renderShifts() {
 
     let formHtml = '';
     if (isCashier) {
-        if (!myActive) {
+        // Always allow starting another independent shift (day/night) if not already active for that type
+        const activeTypes = new Set(myActiveShifts.map(s => String(s.shift_type || 'day')));
+        const canStartDay = !activeTypes.has('day');
+        const canStartNight = !activeTypes.has('night');
+        const startFormBlock = (canStartDay || canStartNight) ? `<form id="startShiftForm">
+                <div class="form-section">
+                <div class="form-section-title">Open another shift</div>
+                <div class="form-field"><label class="form-label">Station</label>
+                    <select id="shiftStation" class="form-select" disabled>
+                        <option>${esc(stationName(state.user.station_id))}</option>
+                    </select></div>
+                <div class="form-field"><label class="form-label">Shift type</label>
+                    <select id="shiftType" class="form-select">
+                        ${canStartDay ? '<option value="day">Day</option>' : ''}
+                        ${canStartNight ? '<option value="night">Night</option>' : ''}
+                    </select></div>
+                <div class="form-field"><label class="form-label">Opening cash float</label>
+                    <input type="number" id="shiftOpeningFloat" class="form-control" step="1" min="0" value="0" placeholder="Cash in drawer at start">
+                </div>
+                <div class="form-field"><label class="form-label">Opening meters (L)</label>
+                    <div class="row g-1">${startFields}</div>
+                </div>
+                <button type="submit" class="btn btn-success w-100">Start Shift</button></form>` : '<p class="small text-muted mb-0">You already have active day and night shifts.</p>';
+
+        if (myActiveShifts.length === 0) {
             formHtml = `<form id="startShiftForm">
                 <div class="form-section">
                 <div class="form-section-title">Open shift</div>
@@ -8100,21 +8124,32 @@ async function renderShifts() {
                 </div>
                 <button type="submit" class="btn btn-success w-100">Start Shift</button></form>`;
         } else {
-            const openFloat = Number(myActive.opening_float || 0);
-            formHtml = `<form id="endShiftForm">
-                <p class="small text-muted">Active ${esc(myActive.shift_type || 'day')} shift since ${formatDateTime(myActive.created_at)}</p>
-                <div class="mb-2"><label class="form-label">Opening float</label>
-                    <input type="text" class="form-control" value="${formatMoney(openFloat)}" readonly></div>
-                <div class="mb-2"><label class="form-label">Closing cash counted *</label>
-                    <input type="number" id="shiftClosingCash" class="form-control" step="1" min="0" placeholder="Physical cash counted" required>
-                </div>
-                <div class="mb-2"><label class="form-label">Closing Meters (L)</label>
-                    <div class="row g-1">${endFields}</div>
-                </div>
-                <button type="submit" class="btn btn-danger w-100">End Shift & Z-Report</button></form>`;
+            // Each active shift appears independently with its own End form
+            let cards = '<div class="mb-2 small text-muted">You have <strong>' + myActiveShifts.length + '</strong> active shift(s). End each one independently.</div>';
+            myActiveShifts.forEach((sh, idx) => {
+                const openFloat = Number(sh.opening_float || 0);
+                cards += `<div class="border rounded-3 p-3 mb-3" style="background:#f8fafc;" data-active-shift-id="${esc(sh.id)}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge ${sh.shift_type === 'night' ? 'badge-night' : 'badge-day'}">${esc(sh.shift_type || 'day')}</span>
+                        <span class="small text-muted">since ${formatDateTime(sh.created_at)}</span>
+                    </div>
+                    <form class="end-shift-form" data-shift-id="${esc(sh.id)}">
+                        <div class="mb-2"><label class="form-label">Opening float</label>
+                            <input type="text" class="form-control" value="${formatMoney(openFloat)}" readonly></div>
+                        <div class="mb-2"><label class="form-label">Closing cash counted *</label>
+                            <input type="number" class="form-control shift-closing-cash" step="1" min="0" placeholder="Physical cash counted" required></div>
+                        <div class="mb-2"><label class="form-label">Closing Meters (L)</label>
+                            <div class="row g-1 end-meter-fields">${endFields}</div>
+                        </div>
+                        <button type="submit" class="btn btn-danger w-100">End this shift &amp; Z-Report</button>
+                    </form>
+                </div>`;
+            });
+            // Fix duplicate IDs in endFields by regenerating per card without shared ids — handled in bind below via class selectors
+            formHtml = cards + (canStartDay || canStartNight ? '<hr class="my-3">' + startFormBlock : '');
         }
     } else {
-        formHtml = '<p class="text-muted small">Cashiers manage their own shifts. View history below.</p>';
+        formHtml = '<p class="text-muted small">Cashiers manage their own shifts. Each shift is listed independently below.</p>';
     }
 
     const allUsersForShifts = await getAll('users') || [];
@@ -8259,8 +8294,51 @@ async function renderShifts() {
         };
     }
 
+    // Multiple independent end-shift forms (one per active shift)
+    document.querySelectorAll('.end-shift-form').forEach(endForm => {
+        // Unique-ify meter input ids inside this form so multiple cards don't clash
+        endForm.querySelectorAll('[id^="end_"]').forEach(inp => {
+            const base = inp.id;
+            inp.id = base + '_' + endForm.dataset.shiftId;
+            inp.dataset.meterKey = base.replace(/^end_/, '');
+        });
+        endForm.onsubmit = async function(e) {
+            e.preventDefault();
+            const shiftId = this.dataset.shiftId;
+            const shift = myActiveShifts.find(s => String(s.id) === String(shiftId));
+            if (!shift) { toast('Shift not found', 'danger'); return; }
+            const cashEl = this.querySelector('.shift-closing-cash');
+            const closingCash = parseFloat(cashEl && cashEl.value);
+            if (isNaN(closingCash) || closingCash < 0) {
+                toast('Enter counted closing cash', 'warning');
+                return;
+            }
+            const data = {
+                status: 'closed',
+                ended_at: firebase.firestore.FieldValue.serverTimestamp(),
+                closing_cash: closingCash
+            };
+            displayProducts.forEach(p => {
+                const safe = p.replace(/[^a-zA-Z0-9]/g, '_');
+                const el = this.querySelector('#end_' + safe + '_' + shiftId) || this.querySelector('[data-meter-key="' + safe + '"]');
+                data['end_' + String(p).toLowerCase()] = el ? (parseFloat(el.value) || 0) : 0;
+            });
+            try {
+                await updateDoc('shifts', shift.id, data);
+                await logAudit('end_shift', { shiftId: shift.id, closing_cash: closingCash, shift_type: shift.shift_type });
+                toast('Shift ended (' + (shift.shift_type || 'day') + ')');
+                try {
+                    await printZReport({ ...shift, ...data, id: shift.id }, displayProducts);
+                } catch (zr) { console.warn('Z-report:', zr); }
+                renderShifts();
+            } catch (err) {
+                toast('Error ending shift: ' + err.message, 'danger');
+            }
+        };
+    });
+    // Legacy single form id (if still present)
     const endForm = document.getElementById('endShiftForm');
-    if (endForm) {
+    if (endForm && !endForm.classList.contains('end-shift-form')) {
         endForm.onsubmit = async function(e) {
             e.preventDefault();
             const closingCash = parseFloat(document.getElementById('shiftClosingCash').value);
@@ -10204,14 +10282,15 @@ async function renderStock() {
                         <h5 class="mb-0"><i class="bi bi-clock-history"></i> Offloading History</h5>
                         <span class="badge bg-light text-muted border">${stock.length} record(s)</span>
                     </div>
-                    <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
-                        <table class="table table-sm align-middle mb-0" style="font-size:0.85rem;">
+                    <div class="table-responsive intl-table-wrap" style="max-height:480px; overflow:auto;">
+                        <table class="table table-sm align-middle mb-0" style="font-size:0.85rem;min-width:640px;">
                             <thead class="table-light sticky-top">
                                 <tr>
                                     <th style="min-width:90px;">Date</th>
-                                    <th>Supplier</th>
-                                    <th>Items</th>
-                                    <th class="text-end">Total</th>
+                                    <th>Supplier / Invoice</th>
+                                    <th>Station</th>
+                                    <th>Received by</th>
+                                    <th class="text-end">Amount</th>
                                     <th>Status</th>
                                     <th class="text-end">Actions</th>
                                 </tr>
@@ -10219,7 +10298,7 @@ async function renderStock() {
                             <tbody>`;
 
     if (stock.length === 0) {
-        html += '<tr><td colspan="6" class="text-muted text-center py-4"><i class="bi bi-inbox d-block mb-2" style="font-size:1.5rem;opacity:0.35;"></i>No offloading records yet</td></tr>';
+        html += '<tr><td colspan="7" class="text-muted text-center py-4"><i class="bi bi-inbox d-block mb-2" style="font-size:1.5rem;opacity:0.35;"></i>No offloading records yet</td></tr>';
     } else {
         stock.slice(0, 40).forEach(r => {
             const isRev = r.status === 'reversed' || r.reversed === true;
@@ -10228,14 +10307,16 @@ async function renderStock() {
             const statusBadge = isRev ? '<span class="badge bg-secondary">Reversed</span>' : '<span class="badge bg-success">Active</span>';
             const rowClass = isRev ? ' style="opacity:0.65;"' : '';
             const itemsAttr = esc(JSON.stringify(r.items || []));
+            const receiver = r.received_by_name || r.created_by_name || (r.created_by ? String(r.created_by).slice(0,8) : '—');
             html += `<tr${rowClass}>
                 <td class="text-nowrap small">${formatDate(r.received_date || r.created_at)}</td>
-                <td><div class="fw-semibold">${esc(r.supplier_name || '—')}</div><div class="text-muted small">${esc(r.invoice_number || String(r.id).slice(0,8))}</div></td>
-                <td class="small text-muted" style="max-width:140px;" title="${esc(itemsSummary)}">${esc(itemsSummary)}</td>
+                <td><div class="fw-semibold">${esc(r.supplier_name || '—')}</div><div class="text-muted small">Inv ${esc(r.invoice_number || String(r.id).slice(0,8))}</div><div class="text-muted small text-truncate" style="max-width:180px;" title="${esc(itemsSummary)}">${esc(itemsSummary)}</div></td>
+                <td class="small text-nowrap">${esc(stationName(r.station_id))}</td>
+                <td class="small">${esc(receiver)}</td>
                 <td class="text-end text-nowrap fw-semibold">${formatMoney(totalCost)}</td>
                 <td>${statusBadge}</td>
                 <td class="text-end text-nowrap">
-                    <button class="btn btn-sm btn-outline-primary view-offload-voucher-btn" data-id="${esc(r.id)}" title="View voucher"><i class="bi bi-receipt"></i></button>
+                    <button class="btn btn-sm btn-outline-primary view-offload-voucher-btn" data-id="${esc(r.id)}" title="View full invoice / voucher"><i class="bi bi-receipt"></i></button>
                     ${isRev ? '' : `<button class="btn btn-sm btn-outline-warning reverse-stock-btn ms-1" data-id="${esc(r.id)}" data-station="${esc(String(r.station_id||''))}" data-supplier="${esc(String(r.supplier_id||''))}" data-total="${totalCost}" data-items='${itemsAttr}' title="Reverse (keep history)"><i class="bi bi-arrow-counterclockwise"></i></button>`}
                 </td>
             </tr>`;
@@ -10449,6 +10530,9 @@ async function renderStock() {
                     total_cost: totalCost,
                     status: 'active',
                     created_by: state.user.id,
+                    created_by_name: state.user.name || state.user.username || 'User',
+                    received_by: state.user.id,
+                    received_by_name: state.user.name || state.user.username || 'User',
                     companyId: companyId,
                     created_at: firebase.firestore.FieldValue.serverTimestamp()
                 });
@@ -10537,6 +10621,7 @@ async function renderStock() {
                 freight: freight,
                 total: totalCost,
                 paymentTerms: paymentTerms,
+                receivedBy: state.user.name || state.user.username || 'User',
                 company: await getCompany(state.user.companyId)
             };
             showOffloadVoucher(voucherData);
@@ -10626,6 +10711,7 @@ async function renderStock() {
                 freight: doc.freight || 0,
                 total: doc.total_cost || 0,
                 paymentTerms: doc.payment_terms || 'cash',
+                receivedBy: doc.received_by_name || doc.created_by_name || '—',
                 company: await getCompany(state.user.companyId)
             };
             showOffloadVoucher(voucherData);
@@ -10666,6 +10752,7 @@ async function renderStock() {
                 <div class="row"><span class="label">Delivery/Invoice #:</span> <span>${esc(data.invoice)}</span></div>
                 <div class="row"><span class="label">Station:</span> <span>${esc(data.station)}</span></div>
                 <div class="row"><span class="label">Payment Terms:</span> <span>${esc(data.paymentTerms)}</span></div>
+                <div class="row"><span class="label">Received by:</span> <span>${esc(data.receivedBy || '—')}</span></div>
                 <hr>
                 <table style="width:100%; border-collapse:collapse; margin:10px 0;">
                     <thead>
@@ -14553,6 +14640,7 @@ async function renderReports() {
             label: 'Stock & cash',
             items: [
                 { value: 'inventory_snapshot', label: 'Inventory snapshot' },
+                { value: 'purchase_report', label: 'Purchase report (offloads)' },
                 { value: 'bank_reconciliation', label: 'Bank & cash position' }
             ]
         }
@@ -14644,6 +14732,7 @@ async function renderReports() {
         customer_statement: 'Pick a customer. Movement history in range when dates set.',
         supplier_statement: 'Pick a supplier. Movement history in range when dates set.',
         inventory_snapshot: 'Current stock levels (not historical). Station filter applies.',
+        purchase_report: 'Goods received / offloads: date, supplier, amount, invoice #, station (when All), person who received.',
         cashier_performance: 'Sales by cashier in the date range.',
         bank_reconciliation: 'Account balances and recent deposits / movements.'
     };
@@ -15069,7 +15158,72 @@ async function renderReports() {
         return { html: body, headers: ['Account', 'Type', 'Station', 'Balance'], rows: accRows, filename: 'BankPosition' };
     }
 
+    function generatePurchaseReport(f) {
+        const users = state.allUsers || [];
+        const userName = (id) => {
+            if (!id) return '—';
+            const u = users.find(x => String(x.id) === String(id));
+            return u ? (u.name || u.username || String(id).slice(0, 8)) : String(id).slice(0, 8);
+        };
+        const showStation = !f.stationId;
+        const headers = showStation
+            ? ['Date', 'Supplier', 'Invoice #', 'Station', 'Amount received', 'Received by', 'Status']
+            : ['Date', 'Supplier', 'Invoice #', 'Amount received', 'Received by', 'Status'];
+        const rows = [];
+        const excelRows = [];
+        let totalAmt = 0, countActive = 0;
+        const list = (stock || []).slice().sort((a, b) => tsMillis(b.received_date || b.created_at) - tsMillis(a.received_date || a.created_at));
+        list.forEach(r => {
+            if (f.stationId && String(r.station_id) !== String(f.stationId)) return;
+            const d = (typeof recordBusinessDate === 'function') ? recordBusinessDate(r) : null;
+            // Prefer received_date string / created_at for range
+            let when = r.received_date || r.created_at;
+            if (typeof when === 'string' && /^\d{4}-\d{2}-\d{2}/.test(when)) {
+                // keep string date for filter via dateInBusinessRange on a Date
+                when = new Date(when.slice(0, 10) + 'T12:00:00');
+            } else if (d) {
+                when = d;
+            }
+            if (!dateInBusinessRange(when, f.from, f.to)) return;
+            const isRev = r.status === 'reversed' || r.reversed === true;
+            const amt = Number(r.total_cost) || ((r.items || []).reduce((sum, it) => sum + ((Number(it.quantity)||0) * (Number(it.cost_price)||0)), 0) + (Number(r.freight)||0));
+            if (!isRev) { totalAmt += amt; countActive++; }
+            const receiver = r.received_by_name || r.created_by_name || userName(r.received_by || r.created_by);
+            const dateStr = formatDate(r.received_date || r.created_at);
+            const inv = r.invoice_number || String(r.id).slice(0, 8);
+            const status = isRev ? 'Reversed' : 'Active';
+            if (showStation) {
+                rows.push([
+                    esc(dateStr),
+                    esc(r.supplier_name || '—'),
+                    esc(inv),
+                    esc(stationName(r.station_id)),
+                    formatMoney(amt),
+                    esc(receiver),
+                    esc(status)
+                ]);
+                excelRows.push([dateStr, r.supplier_name || '', inv, stationName(r.station_id), amt, receiver, status]);
+            } else {
+                rows.push([
+                    esc(dateStr),
+                    esc(r.supplier_name || '—'),
+                    esc(inv),
+                    formatMoney(amt),
+                    esc(receiver),
+                    esc(status)
+                ]);
+                excelRows.push([dateStr, r.supplier_name || '', inv, amt, receiver, status]);
+            }
+        });
+        const title = 'Purchase report (goods received)' + (f.stationId ? ' · ' + stationName(f.stationId) : ' · All stations');
+        let body = periodBanner(title, f, 'Offloading / goods received. Reversed lines are listed but excluded from the total.') +
+            '<div class="mb-2 small text-muted">Active deliveries: <strong>' + countActive + '</strong> · Total amount received (active): <strong>' + formatMoney(totalAmt) + '</strong></div>' +
+            generateTable(headers, rows, title);
+        return { html: body, headers: headers, rows: excelRows, filename: 'PurchaseReport' };
+    }
+
     function runReport() {
+
         const f = getFilters();
         let result;
         try {
@@ -15085,6 +15239,7 @@ async function renderReports() {
                 case 'customer_statement': result = generateCustomerStatement(f); break;
                 case 'supplier_statement': result = generateSupplierStatement(f); break;
                 case 'inventory_snapshot': result = generateInventorySnapshot(f); break;
+                case 'purchase_report': result = generatePurchaseReport(f); break;
                 case 'cashier_performance': result = generateCashierPerformance(f); break;
                 case 'bank_reconciliation': result = generateBankReconciliation(f); break;
                 default: result = { html: '<div class="alert alert-info">Report not implemented.</div>', headers: [], rows: [], filename: 'report' };
