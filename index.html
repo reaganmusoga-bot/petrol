@@ -14732,7 +14732,7 @@ async function renderReports() {
         customer_statement: 'Pick a customer. Movement history in range when dates set.',
         supplier_statement: 'Pick a supplier. Movement history in range when dates set.',
         inventory_snapshot: 'Current stock levels (not historical). Station filter applies.',
-        purchase_report: 'Goods received / offloads: date, supplier, amount, invoice #, station (when All), person who received.',
+        purchase_report: 'Goods received: date, supplier, invoice, qty (L) & cost per product, station, received by. Use Product filter to focus on one fuel type.',
         cashier_performance: 'Sales by cashier in the date range.',
         bank_reconciliation: 'Account balances and recent deposits / movements.'
     };
@@ -15166,59 +15166,176 @@ async function renderReports() {
             return u ? (u.name || u.username || String(id).slice(0, 8)) : String(id).slice(0, 8);
         };
         const showStation = !f.stationId;
-        const headers = showStation
-            ? ['Date', 'Supplier', 'Invoice #', 'Station', 'Amount received', 'Received by', 'Status']
-            : ['Date', 'Supplier', 'Invoice #', 'Amount received', 'Received by', 'Status'];
+        const productFilter = (f.product || '').trim();
+
+        // Discover products from inventory, then from stock lines (so custom fuels still appear)
+        const invProducts = [...new Set((inv || []).map(i => i.product_type).filter(Boolean))];
+        const fromStock = new Set();
+        (stock || []).forEach(r => {
+            (r.items || []).forEach(it => { if (it.product_type) fromStock.add(it.product_type); });
+        });
+        let products = invProducts.length ? invProducts.slice() : [...fromStock];
+        if (!products.length) products = ['Petrol', 'Diesel'];
+        // Stable order: Petrol, Diesel first if present, then others alpha
+        const preferred = ['Petrol', 'Diesel', 'Gas', 'Paraffin', 'Kerosene'];
+        products.sort((a, b) => {
+            const ia = preferred.indexOf(a); const ib = preferred.indexOf(b);
+            if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+            return String(a).localeCompare(String(b));
+        });
+        if (productFilter) {
+            products = products.filter(p => String(p).toLowerCase() === productFilter.toLowerCase());
+            if (!products.length) products = [productFilter];
+        }
+
+        // Headers: identity + per-product Qty(L) + Cost + total + receiver + status
+        const headers = ['Date', 'Supplier', 'Invoice #'];
+        if (showStation) headers.push('Station');
+        products.forEach(p => {
+            headers.push(p + ' (L)');
+            headers.push(p + ' cost');
+        });
+        headers.push('Freight', 'Total amount', 'Received by', 'Status');
+
         const rows = [];
         const excelRows = [];
-        let totalAmt = 0, countActive = 0;
-        const list = (stock || []).slice().sort((a, b) => tsMillis(b.received_date || b.created_at) - tsMillis(a.received_date || a.created_at));
+        const productTotals = {}; // product -> { qty, cost }
+        products.forEach(p => { productTotals[p] = { qty: 0, cost: 0 }; });
+        let totalAmt = 0, totalFreight = 0, countActive = 0;
+
+        const list = (stock || []).slice().sort((a, b) =>
+            tsMillis(b.received_date || b.created_at) - tsMillis(a.received_date || a.created_at)
+        );
+
         list.forEach(r => {
             if (f.stationId && String(r.station_id) !== String(f.stationId)) return;
-            const d = (typeof recordBusinessDate === 'function') ? recordBusinessDate(r) : null;
-            // Prefer received_date string / created_at for range
             let when = r.received_date || r.created_at;
             if (typeof when === 'string' && /^\d{4}-\d{2}-\d{2}/.test(when)) {
-                // keep string date for filter via dateInBusinessRange on a Date
                 when = new Date(when.slice(0, 10) + 'T12:00:00');
-            } else if (d) {
-                when = d;
+            } else {
+                const d = (typeof recordBusinessDate === 'function') ? recordBusinessDate(r) : null;
+                if (d) when = d;
             }
             if (!dateInBusinessRange(when, f.from, f.to)) return;
+
+            const items = r.items || [];
+            // Build qty/cost maps for this delivery
+            const byProd = {};
+            items.forEach(it => {
+                const pt = it.product_type || '—';
+                if (productFilter && String(pt).toLowerCase() !== productFilter.toLowerCase()) return;
+                if (!byProd[pt]) byProd[pt] = { qty: 0, cost: 0 };
+                const q = Number(it.quantity) || 0;
+                const line = q * (Number(it.cost_price) || 0);
+                byProd[pt].qty += q;
+                byProd[pt].cost += line;
+            });
+
+            // If filtering by product and this delivery has none of that product, skip
+            if (productFilter) {
+                const hit = Object.keys(byProd).some(k => String(k).toLowerCase() === productFilter.toLowerCase());
+                if (!hit) return;
+            }
+
             const isRev = r.status === 'reversed' || r.reversed === true;
-            const amt = Number(r.total_cost) || ((r.items || []).reduce((sum, it) => sum + ((Number(it.quantity)||0) * (Number(it.cost_price)||0)), 0) + (Number(r.freight)||0));
-            if (!isRev) { totalAmt += amt; countActive++; }
+            const freight = Number(r.freight) || 0;
+            let goodsCost = 0;
+            products.forEach(p => {
+                const m = byProd[p] || { qty: 0, cost: 0 };
+                goodsCost += m.cost;
+            });
+            // If no product filter, include any other product costs not in the column set
+            if (!productFilter) {
+                Object.keys(byProd).forEach(pt => {
+                    if (!products.includes(pt)) goodsCost += byProd[pt].cost;
+                });
+            }
+            const amt = Number(r.total_cost) || (goodsCost + freight);
+
+            if (!isRev) {
+                totalAmt += amt;
+                totalFreight += freight;
+                countActive++;
+                products.forEach(p => {
+                    const m = byProd[p] || { qty: 0, cost: 0 };
+                    productTotals[p].qty += m.qty;
+                    productTotals[p].cost += m.cost;
+                });
+            }
+
             const receiver = r.received_by_name || r.created_by_name || userName(r.received_by || r.created_by);
             const dateStr = formatDate(r.received_date || r.created_at);
-            const inv = r.invoice_number || String(r.id).slice(0, 8);
+            const invNo = r.invoice_number || String(r.id).slice(0, 8);
             const status = isRev ? 'Reversed' : 'Active';
+
+            const displayRow = [esc(dateStr), esc(r.supplier_name || '—'), esc(invNo)];
+            const excelRow = [dateStr, r.supplier_name || '', invNo];
             if (showStation) {
-                rows.push([
-                    esc(dateStr),
-                    esc(r.supplier_name || '—'),
-                    esc(inv),
-                    esc(stationName(r.station_id)),
-                    formatMoney(amt),
-                    esc(receiver),
-                    esc(status)
-                ]);
-                excelRows.push([dateStr, r.supplier_name || '', inv, stationName(r.station_id), amt, receiver, status]);
-            } else {
-                rows.push([
-                    esc(dateStr),
-                    esc(r.supplier_name || '—'),
-                    esc(inv),
-                    formatMoney(amt),
-                    esc(receiver),
-                    esc(status)
-                ]);
-                excelRows.push([dateStr, r.supplier_name || '', inv, amt, receiver, status]);
+                displayRow.push(esc(stationName(r.station_id)));
+                excelRow.push(stationName(r.station_id));
             }
+            products.forEach(p => {
+                const m = byProd[p] || { qty: 0, cost: 0 };
+                displayRow.push(m.qty ? m.qty.toFixed(2) : '—');
+                displayRow.push(m.cost ? formatMoney(m.cost) : '—');
+                excelRow.push(m.qty || 0);
+                excelRow.push(m.cost || 0);
+            });
+            displayRow.push(freight ? formatMoney(freight) : '—');
+            displayRow.push(formatMoney(amt));
+            displayRow.push(esc(receiver));
+            displayRow.push(esc(status));
+            excelRow.push(freight);
+            excelRow.push(amt);
+            excelRow.push(receiver);
+            excelRow.push(status);
+
+            rows.push(displayRow);
+            excelRows.push(excelRow);
         });
-        const title = 'Purchase report (goods received)' + (f.stationId ? ' · ' + stationName(f.stationId) : ' · All stations');
-        let body = periodBanner(title, f, 'Offloading / goods received. Reversed lines are listed but excluded from the total.') +
-            '<div class="mb-2 small text-muted">Active deliveries: <strong>' + countActive + '</strong> · Total amount received (active): <strong>' + formatMoney(totalAmt) + '</strong></div>' +
-            generateTable(headers, rows, title);
+
+        // Summary filter cards: qty (L) + total cost per product
+        let summaryHtml = '<div class="row g-2 mb-3">';
+        products.forEach(p => {
+            const t = productTotals[p] || { qty: 0, cost: 0 };
+            summaryHtml += `
+                <div class="col-md-6 col-lg-4">
+                    <div class="border rounded-3 p-3 h-100" style="background:linear-gradient(180deg,#f8fafc,#fff);">
+                        <div class="small text-uppercase fw-bold text-muted mb-1" style="letter-spacing:0.04em;">${esc(p)}</div>
+                        <div class="d-flex justify-content-between align-items-end gap-2">
+                            <div>
+                                <div class="fs-5 fw-bold" style="font-variant-numeric:tabular-nums;">${t.qty.toFixed(2)} <span class="fs-6 text-muted fw-semibold">L</span></div>
+                                <div class="small text-muted">Quantity received</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fs-5 fw-bold text-success" style="font-variant-numeric:tabular-nums;">${formatMoney(t.cost)}</div>
+                                <div class="small text-muted">Total cost</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        });
+        summaryHtml += `
+            <div class="col-md-6 col-lg-4">
+                <div class="border rounded-3 p-3 h-100" style="background:linear-gradient(180deg,#ecfdf5,#fff);border-color:#a7f3d0!important;">
+                    <div class="small text-uppercase fw-bold text-muted mb-1" style="letter-spacing:0.04em;">All products</div>
+                    <div class="d-flex justify-content-between align-items-end gap-2">
+                        <div>
+                            <div class="fs-5 fw-bold" style="font-variant-numeric:tabular-nums;">${countActive} <span class="fs-6 text-muted fw-semibold">deliveries</span></div>
+                            <div class="small text-muted">Active in range</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-5 fw-bold text-success" style="font-variant-numeric:tabular-nums;">${formatMoney(totalAmt)}</div>
+                            <div class="small text-muted">Incl. freight ${formatMoney(totalFreight)}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        const title = 'Purchase report' + (productFilter ? ' · ' + productFilter : '') + (f.stationId ? ' · ' + stationName(f.stationId) : ' · All stations');
+        const hint = 'Per delivery: quantity (L) and cost for each product. Summary cards total active (non-reversed) lines only. Use the Product filter to show one fuel type.';
+        let body = periodBanner(title, f, hint) + summaryHtml + generateTable(headers, rows, title);
         return { html: body, headers: headers, rows: excelRows, filename: 'PurchaseReport' };
     }
 
@@ -15267,7 +15384,7 @@ async function renderReports() {
             entitySel.innerHTML = type === 'customer_statement' ? customerOpts : supplierOpts;
         }
         const prodWrap = document.getElementById('rptProductWrap');
-        const needsProduct = ['end_of_day', 'profit_loss', 'sales_summary'].includes(type);
+        const needsProduct = ['end_of_day', 'profit_loss', 'sales_summary', 'purchase_report'].includes(type);
         if (prodWrap) prodWrap.style.display = needsProduct ? '' : 'none';
         if (type === 'end_of_day') {
             const from = document.getElementById('rptFrom');
