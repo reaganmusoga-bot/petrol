@@ -3774,6 +3774,222 @@
             color: #0f3d32 !important;
         }
 
+
+        /* ============================================================
+           QuickBooks POS style — Make Sales + Receiving
+           ============================================================ */
+        .qb-pos-shell {
+            display: grid;
+            grid-template-columns: 92px minmax(0, 1fr);
+            gap: 0;
+            min-height: calc(100vh - var(--header-h) - 40px);
+            background: #e8eef5;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #b8c7d9;
+        }
+        @media (max-width: 900px) {
+            .qb-pos-shell { grid-template-columns: 1fr; }
+            .qb-pos-rail {
+                flex-direction: row; flex-wrap: wrap; width: 100%;
+                height: auto; padding: 8px; gap: 6px;
+            }
+            .qb-pos-rail .qb-act { width: auto; flex: 1 1 88px; min-height: 52px; font-size: 0.66rem; }
+        }
+        .qb-pos-rail {
+            background: linear-gradient(180deg, #0b2c6b 0%, #08245a 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px 7px;
+            align-items: stretch;
+            border-right: 3px solid #d4a017;
+        }
+        .qb-pos-rail .qb-act {
+            border: none; border-radius: 8px;
+            background: rgba(255,255,255,0.08);
+            color: #fff; font-size: 0.68rem; font-weight: 700;
+            padding: 9px 3px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 3px;
+            cursor: pointer; transition: background 0.15s, transform 0.12s;
+            line-height: 1.15; text-align: center; min-height: 60px;
+        }
+        .qb-pos-rail .qb-act i { font-size: 1.2rem; color: #f0c14b; }
+        .qb-pos-rail .qb-act:hover { background: rgba(255,255,255,0.16); transform: translateY(-1px); }
+        .qb-pos-rail .qb-act.active { background: #d4a017; color: #0b2c6b; }
+        .qb-pos-rail .qb-act.active i { color: #0b2c6b; }
+        .qb-pos-rail .qb-act.primary {
+            background: linear-gradient(135deg, #d4a017, #f0c14b);
+            color: #0b2c6b; margin-top: auto; min-height: 68px;
+            box-shadow: 0 4px 12px rgba(212,160,23,0.35);
+        }
+        .qb-pos-rail .qb-act.primary i { color: #0b2c6b; }
+        .qb-pos-rail .qb-act.primary:hover { filter: brightness(1.06); }
+        .qb-pos-rail .qb-act.primary:disabled { opacity: 0.45; cursor: not-allowed; filter: none; transform: none; }
+
+        .qb-pos-stage { display: flex; flex-direction: column; min-width: 0; background: #f4f7fb; }
+        .qb-pos-topbar {
+            display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+            padding: 10px 14px; background: #fff; border-bottom: 1px solid #c5d0e0;
+        }
+        .qb-pos-topbar .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .qb-pos-topbar label {
+            font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.04em; color: #64748b; margin: 0;
+        }
+        .qb-pos-topbar .form-control, .qb-pos-topbar .form-select {
+            min-height: 34px; height: 34px; font-size: 0.84rem;
+            border-radius: 6px; border-color: #c5d0e0; padding: 4px 8px;
+        }
+        .qb-pos-entry {
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;
+            padding: 10px 14px; background: #eef3f9; border-bottom: 1px solid #c5d0e0;
+        }
+        .qb-pos-entry .field { flex: 1 1 100px; min-width: 90px; }
+        .qb-pos-entry label {
+            font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.04em; color: #64748b; margin: 0 0 2px; display: block;
+        }
+        .qb-pos-entry .form-control, .qb-pos-entry .form-select {
+            min-height: 36px; font-size: 0.88rem; border-radius: 6px; border-color: #c5d0e0;
+        }
+        .qb-pos-entry .btn-add {
+            min-height: 36px; border-radius: 6px; font-weight: 700; font-size: 0.82rem;
+            background: #0b2c6b; border-color: #0b2c6b; color: #fff; padding: 0 16px;
+        }
+        .qb-pos-entry .btn-add:hover { background: #0d3a8a; border-color: #0d3a8a; color: #fff; }
+
+        .qb-pos-cart-wrap { flex: 1 1 auto; overflow: auto; background: #fff; min-height: 200px; }
+        .qb-cart-table {
+            width: 100%; border-collapse: separate; border-spacing: 0;
+            font-size: 0.9rem; margin: 0;
+        }
+        .qb-cart-table thead th {
+            position: sticky; top: 0; z-index: 2;
+            background: linear-gradient(180deg, #0b2c6b 0%, #0d3a8a 100%);
+            color: #f8fafc; font-size: 0.7rem; font-weight: 750;
+            text-transform: uppercase; letter-spacing: 0.05em;
+            padding: 11px 12px; border: none; border-bottom: 3px solid #d4a017;
+            white-space: nowrap;
+        }
+        .qb-cart-table tbody td {
+            padding: 11px 12px; vertical-align: middle;
+            border-bottom: 1px solid #e2e8f0; color: #1e293b;
+        }
+        .qb-cart-table tbody tr:nth-child(odd) td { background: #ffffff; }
+        .qb-cart-table tbody tr:nth-child(even) td { background: #eef6ff; }
+        .qb-cart-table tbody tr:hover td { background: #dbeafe !important; }
+        .qb-cart-table tbody tr.selected td {
+            background: #fef3c7 !important; box-shadow: inset 3px 0 0 #d4a017;
+        }
+        .qb-cart-table .num { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+        .qb-cart-table .item-name { font-weight: 700; color: #0b2c6b; }
+        .qb-cart-table .item-desc { font-size: 0.8rem; color: #64748b; }
+        .qb-cart-table .empty-cart {
+            text-align: center; padding: 48px 16px; color: #94a3b8; font-weight: 500;
+        }
+        .qb-cart-table .empty-cart i { font-size: 2rem; display: block; margin-bottom: 8px; opacity: 0.4; }
+
+        .qb-prod-chip {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;
+        }
+        .qb-prod-chip.petrol { background: #dbeafe; color: #1e40af; }
+        .qb-prod-chip.diesel { background: #fee2e2; color: #991b1b; }
+        .qb-prod-chip.gas, .qb-prod-chip.lpg { background: #ccfbf1; color: #115e59; }
+        .qb-prod-chip.paraffin, .qb-prod-chip.kerosene { background: #ede9fe; color: #5b21b6; }
+        .qb-prod-chip.default { background: #f1f5f9; color: #334155; }
+
+        .qb-pos-footer {
+            display: flex; flex-wrap: wrap; align-items: stretch; gap: 0;
+            background: #fff; border-top: 2px solid #0b2c6b;
+        }
+        .qb-totals {
+            flex: 1 1 280px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; min-width: 0;
+        }
+        .qb-totals .t-cell { padding: 10px 14px; border-right: 1px solid #e2e8f0; }
+        .qb-totals .t-cell:last-child { border-right: none; }
+        .qb-totals .t-label {
+            font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.04em; color: #64748b;
+        }
+        .qb-totals .t-val {
+            font-size: 1.1rem; font-weight: 800; color: #0b2c6b;
+            font-variant-numeric: tabular-nums; margin-top: 2px;
+        }
+        .qb-totals .t-cell.grand .t-val { color: #047857; font-size: 1.3rem; }
+        .qb-pay-bar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            padding: 10px 14px; background: #f8fafc; border-left: 1px solid #e2e8f0; min-width: 240px;
+        }
+        .qb-pay-bar .form-select {
+            min-height: 38px; font-size: 0.85rem; border-radius: 6px; max-width: 140px;
+        }
+        .qb-pay-bar .btn-complete {
+            min-height: 42px; padding: 0 20px; border-radius: 8px; font-weight: 800;
+            font-size: 0.88rem; background: linear-gradient(135deg, #0b2c6b, #0d3a8a);
+            border: none; color: #fff; box-shadow: 0 4px 12px rgba(11,44,107,0.25);
+        }
+        .qb-pay-bar .btn-complete:hover:not(:disabled) { filter: brightness(1.08); color: #fff; }
+        .qb-pay-bar .btn-complete:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .qb-hist-panel {
+            display: none; flex-direction: column; background: #fff;
+            border-top: 1px solid #c5d0e0; max-height: 40vh;
+        }
+        .qb-hist-panel.open { display: flex; }
+        .qb-hist-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 8px 14px; background: #0b2c6b; color: #fff;
+        }
+        .qb-hist-head h6 {
+            margin: 0; font-size: 0.85rem; font-weight: 750; color: #fff;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .qb-hist-head .meta {
+            font-size: 0.72rem; background: rgba(255,255,255,0.15);
+            padding: 3px 10px; border-radius: 999px; font-weight: 600;
+        }
+        .qb-hist-filters {
+            display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px;
+            background: #f1f5f9; border-bottom: 1px solid #e2e8f0;
+        }
+        .qb-hist-filters .form-control {
+            min-height: 32px; font-size: 0.82rem; border-radius: 6px; max-width: 200px;
+        }
+        .qb-hist-table-wrap { overflow: auto; flex: 1 1 auto; }
+        .qb-hist-table {
+            width: 100%; border-collapse: separate; border-spacing: 0;
+            font-size: 0.84rem; margin: 0;
+        }
+        .qb-hist-table thead th {
+            position: sticky; top: 0; z-index: 2; background: #132a4a; color: #f8fafc;
+            font-size: 0.66rem; font-weight: 750; text-transform: uppercase;
+            letter-spacing: 0.05em; padding: 9px 11px; border: none;
+            border-bottom: 2px solid #d4a017; white-space: nowrap;
+        }
+        .qb-hist-table tbody td {
+            padding: 9px 11px; vertical-align: middle;
+            border-bottom: 1px solid #e8eef5; color: #1e293b;
+        }
+        .qb-hist-table tbody tr:nth-child(odd) td { background: #ffffff; }
+        .qb-hist-table tbody tr:nth-child(even) td { background: #f0f7ff; }
+        .qb-hist-table tbody tr:hover td { background: #dbeafe !important; }
+        .qb-hist-table tbody tr.sale-row-reversed td,
+        .qb-hist-table tbody tr.stock-row-reversed td {
+            background: #f8fafc !important; color: #94a3b8; text-decoration: line-through;
+        }
+        .qb-hist-table .num { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+        .qb-hist-table .amount-cell { font-weight: 750; color: #0b2c6b; }
+
+        /* Hide old ms-header/kpi chrome when using QB shell */
+        .make-sales-page > .ms-header,
+        .make-sales-page > .ms-kpis { display: none !important; }
+        .make-sales-page .ms-layout { display: contents; }
+
+        /* Receiving (stock) QB layout reuses same shell classes */
+        .qb-recv-shell { /* alias */ }
+
     </style>
 </head>
 <body class="pm-v16 pm-v18">
@@ -6962,36 +7178,22 @@ async function renderSales() {
 
     let html = `
         <div class="make-sales-page">
-            <div class="ms-header">
-                <div>
-                    <h4><i class="bi bi-cart-check text-primary"></i> Make Sales</h4>
-                    <p class="ms-sub">Record fuel sales, manage the cart, and review history</p>
+            <div class="qb-pos-shell">
+                <div class="qb-pos-rail">
+                    <button type="button" class="qb-act active" id="qbActNewSale" title="New Sale"><i class="bi bi-plus-lg"></i>New Sale</button>
+                    <button type="button" class="qb-act" id="qbActCustomer" title="Customer"><i class="bi bi-person"></i>Customer</button>
+                    <button type="button" class="qb-act" id="qbActDiscount" title="Discount"><i class="bi bi-percent"></i>Discount</button>
+                    <button type="button" class="qb-act" id="qbActHistory" title="Sales History"><i class="bi bi-clock-history"></i>History</button>
+                    <button type="button" class="qb-act" id="qbActClear" title="Clear cart"><i class="bi bi-x-circle"></i>Clear</button>
+                    <button type="button" class="qb-act primary" id="completeSaleBtn" disabled title="Take Payment"><i class="bi bi-check2-circle"></i>Take Payment</button>
                 </div>
-            </div>
-            <div class="ms-kpis">
-                <div class="ms-kpi">
-                    <div class="lbl">Revenue (month)</div>
-                    <div class="val">${formatCompactMoney(mtdRev)}</div>
-                    <div class="hint">${mtdSales.length} sale${mtdSales.length === 1 ? '' : 's'} this month</div>
-                </div>
-                <div class="ms-kpi">
-                    <div class="lbl">Volume (month)</div>
-                    <div class="val">${mtdLitres.toFixed(0)} <span style="font-size:0.7em;font-weight:650;color:#64748b">L</span></div>
-                    <div class="hint">Litres sold</div>
-                </div>
-                <div class="ms-kpi">
-                    <div class="lbl">History</div>
-                    <div class="val">${sales.length}</div>
-                    <div class="hint">All recorded sales</div>
-                </div>
-            </div>
-
-            <div class="ms-layout">
-                <div class="ms-form-card sales-form-panel">
-                    <div class="ms-form-head">
-                        <i class="bi bi-plus-circle-fill text-success"></i>
-                        <h6>New sale</h6>
-                        <span class="ms-form-badge">POS</span>
+                <div class="qb-pos-stage">
+                    <div class="ms-layout" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+                <div class="ms-form-card sales-form-panel" style="border-radius:0;border:none;box-shadow:none;">
+                    <div class="ms-form-head" style="background:#0b2c6b;color:#fff;">
+                        <i class="bi bi-cart-check" style="color:#f0c14b;"></i>
+                        <h6 style="color:#fff;">Make a Sale</h6>
+                        <span class="ms-form-badge" style="background:rgba(255,255,255,0.15);color:#fff;">QuickBooks-style POS</span>
                     </div>
                     <div class="ms-form-body">
                         <div class="ms-block">
@@ -7216,7 +7418,7 @@ async function renderSales() {
         });
     }
 
-    html += `</tbody></table></div></div></div></div>`;
+    html += `</tbody></table></div></div></div></div></div></div>`;
     const pageEl = document.getElementById('pageContent');
     if (pageEl) pageEl.innerHTML = html;
 
@@ -7231,6 +7433,53 @@ async function renderSales() {
     const saleDiscValue = document.getElementById('saleDiscValue');
     const cartBox = document.getElementById('cartBox');
     const completeBtn = document.getElementById('completeSaleBtn');
+
+    // ---- QuickBooks-style left rail actions ----
+    (function wireQbRail() {
+        const histPanel = document.querySelector('.sales-history-panel, .ms-history-card');
+        const actHistory = document.getElementById('qbActHistory');
+        const actClear = document.getElementById('qbActClear');
+        const actNew = document.getElementById('qbActNewSale');
+        const actCust = document.getElementById('qbActCustomer');
+        const actDisc = document.getElementById('qbActDiscount');
+        function setActive(el) {
+            document.querySelectorAll('.qb-pos-rail .qb-act').forEach(a => {
+                if (!a.classList.contains('primary')) a.classList.remove('active');
+            });
+            if (el && !el.classList.contains('primary')) el.classList.add('active');
+        }
+        if (actHistory) actHistory.onclick = function() {
+            setActive(this);
+            if (histPanel) histPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        if (actClear) actClear.onclick = function() {
+            if (!cart.length) { toast('Cart is already empty', 'info'); return; }
+            if (!confirm('Clear the current sale cart?')) return;
+            cart.length = 0;
+            renderCartBox();
+            toast('Cart cleared');
+        };
+        if (actNew) actNew.onclick = function() {
+            setActive(this);
+            cart.length = 0;
+            renderCartBox();
+            const q = document.getElementById('saleQty');
+            if (q) q.value = '';
+            const p = document.getElementById('saleProduct');
+            if (p) p.value = '';
+            toast('Ready for a new sale');
+        };
+        if (actCust) actCust.onclick = function() {
+            setActive(this);
+            const el = document.getElementById('saleCustomerSelect');
+            if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        };
+        if (actDisc) actDisc.onclick = function() {
+            setActive(this);
+            const el = document.getElementById('saleDiscType');
+            if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        };
+    })();
 
     // If a cashier, force the station select to their station
     if (roleNorm(state.user.role) === 'cashier' && state.user.station_id) {
@@ -7347,30 +7596,88 @@ async function renderSales() {
 
     // ---- Cart rendering ----
     function renderCartBox() {
+        const discTypeEl = document.getElementById('saleDiscType');
+        const discValEl = document.getElementById('saleDiscValue');
         if (!cart.length) {
-            cartBox.innerHTML = '<p class="text-muted small mb-0">Cart is empty</p>';
-            completeBtn.disabled = true;
+            cartBox.innerHTML = `
+                <div class="qb-pos-cart-wrap">
+                    <table class="qb-cart-table">
+                        <thead>
+                            <tr>
+                                <th style="width:44px">#</th>
+                                <th>Item</th>
+                                <th>Description</th>
+                                <th class="text-end" style="width:90px">Qty</th>
+                                <th class="text-end" style="width:110px">Price</th>
+                                <th class="text-end" style="width:100px">Discount</th>
+                                <th class="text-end" style="width:120px">Ext. Price</th>
+                                <th style="width:70px"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="8"><div class="empty-cart"><i class="bi bi-cart3"></i>Cart is empty — scan or add an item</div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="qb-pos-footer">
+                    <div class="qb-totals">
+                        <div class="t-cell"><div class="t-label">Subtotal</div><div class="t-val">0</div></div>
+                        <div class="t-cell"><div class="t-label">Discount</div><div class="t-val">0</div></div>
+                        <div class="t-cell"><div class="t-label">Items</div><div class="t-val">0</div></div>
+                        <div class="t-cell grand"><div class="t-label">Total</div><div class="t-val">0</div></div>
+                    </div>
+                </div>`;
+            if (completeBtn) completeBtn.disabled = true;
             return;
         }
         let subtotal = 0;
-        let rows = cart.map((item, idx) => {
+        const bodyRows = cart.map((item, idx) => {
             const line = item.qty * item.price;
             subtotal += line;
-            return `<div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
-                        <span>${esc(item.product)} · ${item.qty.toFixed(2)}L × ${formatMoney(item.price, defaultCurrencySymbol)}</span>
-                        <span>
-                            <strong>${formatMoney(line, defaultCurrencySymbol)}</strong>
-                            <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-2 remove-cart" data-i="${idx}">&times;</button>
-                        </span>
-                    </div>`;
+            const pClass = String(item.product || '').toLowerCase().replace(/\s+/g, '');
+            const chipClass = ['petrol','diesel','gas','lpg','paraffin','kerosene'].includes(pClass) ? pClass : 'default';
+            return `<tr>
+                <td class="text-center" style="color:#94a3b8;">${idx + 1}</td>
+                <td><span class="qb-prod-chip ${chipClass}">${esc(item.product)}</span></td>
+                <td><div class="item-name">${esc(item.product)}</div><div class="item-desc">Fuel · ${item.qty.toFixed(2)} litres</div></td>
+                <td class="num">${item.qty.toFixed(2)}</td>
+                <td class="num">${formatMoney(item.price, defaultCurrencySymbol)}</td>
+                <td class="num" style="color:#94a3b8;">—</td>
+                <td class="num" style="font-weight:750;color:#0b2c6b;">${formatMoney(line, defaultCurrencySymbol)}</td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 remove-cart" data-i="${idx}" title="Remove"><i class="bi bi-x-lg"></i></button>
+                </td>
+            </tr>`;
         }).join('');
         const disc = calcDiscount(subtotal);
         const total = Math.max(0, subtotal - disc);
-        cartBox.innerHTML = rows +
-            `<div class="mt-2 small">Subtotal: <strong>${formatMoney(subtotal, defaultCurrencySymbol)}</strong></div>` +
-            (disc > 0 ? `<div class="small text-danger">Discount: −${formatMoney(disc, defaultCurrencySymbol)}</div>` : '') +
-            `<div class="fw-bold">Total: ${formatMoney(total, defaultCurrencySymbol)}</div>`;
-        completeBtn.disabled = false;
+        cartBox.innerHTML = `
+            <div class="qb-pos-cart-wrap">
+                <table class="qb-cart-table">
+                    <thead>
+                        <tr>
+                            <th style="width:44px">#</th>
+                            <th>Item</th>
+                            <th>Description</th>
+                            <th class="text-end" style="width:90px">Qty</th>
+                            <th class="text-end" style="width:110px">Price</th>
+                            <th class="text-end" style="width:100px">Discount</th>
+                            <th class="text-end" style="width:120px">Ext. Price</th>
+                            <th style="width:70px"></th>
+                        </tr>
+                    </thead>
+                    <tbody>${bodyRows}</tbody>
+                </table>
+            </div>
+            <div class="qb-pos-footer">
+                <div class="qb-totals">
+                    <div class="t-cell"><div class="t-label">Subtotal</div><div class="t-val">${formatMoney(subtotal, defaultCurrencySymbol)}</div></div>
+                    <div class="t-cell"><div class="t-label">Discount</div><div class="t-val">${disc > 0 ? '−' + formatMoney(disc, defaultCurrencySymbol) : '0'}</div></div>
+                    <div class="t-cell"><div class="t-label">Items</div><div class="t-val">${cart.length}</div></div>
+                    <div class="t-cell grand"><div class="t-label">Total</div><div class="t-val">${formatMoney(total, defaultCurrencySymbol)}</div></div>
+                </div>
+            </div>`;
+        if (completeBtn) completeBtn.disabled = false;
         cartBox.querySelectorAll('.remove-cart').forEach(b => {
             b.onclick = function() { cart.splice(Number(this.dataset.i), 1); renderCartBox(); };
         });
@@ -10218,36 +10525,27 @@ async function renderStock() {
 
     let html = `
         <div class="fin-workspace">
-            <div class="fin-header">
+            <div class="qb-pos-shell" style="min-height:auto;margin-bottom:16px;">
+                <div class="qb-pos-rail">
+                    <button type="button" class="qb-act active" id="qbRecvNew" title="New receiving"><i class="bi bi-plus-lg"></i>New</button>
+                    <button type="button" class="qb-act" id="qbRecvVendor" title="Vendor"><i class="bi bi-building"></i>Vendor</button>
+                    <button type="button" class="qb-act" id="qbRecvHistory" title="History"><i class="bi bi-clock-history"></i>History</button>
+                    <button type="button" class="qb-act primary" id="qbRecvSave" title="Save receiving" form="stockForm"><i class="bi bi-check2-circle"></i>Receive</button>
+                </div>
+                <div class="qb-pos-stage" style="padding:0;">
+            <div class="fin-header" style="border-radius:0;margin:0;">
                 <div class="fin-title-row">
                     <div>
-                        <h4><i class="bi bi-truck"></i> Offloading</h4>
-                        <div class="fin-sub">Receive fuel deliveries &amp; update tank stock</div>
+                        <h4><i class="bi bi-truck"></i> Receiving</h4>
+                        <div class="fin-sub">Purchase / offloading — QuickBooks-style</div>
                     </div>
-                    <span class="fin-period-chip"><i class="bi bi-calendar3"></i> This month</span>
-                </div>
-                <div class="fin-kpi-row" style="grid-template-columns:repeat(3,1fr);">
-                    <div class="fin-kpi in">
-                        <div class="k-label">Received (MTD)</div>
-                        <div class="k-value">${mtdLitres.toFixed(0)} <span style="font-size:0.65em;opacity:.85">L</span></div>
-                        <div class="k-hint">${mtdStock.length} delivery${mtdStock.length===1?'':'ies'}</div>
-                    </div>
-                    <div class="fin-kpi">
-                        <div class="k-label">Value (MTD)</div>
-                        <div class="k-value">${formatCompactMoney(mtdValue)}</div>
-                        <div class="k-hint">At delivery cost</div>
-                    </div>
-                    <div class="fin-kpi">
-                        <div class="k-label">All deliveries</div>
-                        <div class="k-value">${stock.length}</div>
-                        <div class="k-hint">Including reversed</div>
-                    </div>
+                    <span class="fin-period-chip"><i class="bi bi-calendar3"></i> This month · ${mtdLitres.toFixed(0)} L · ${formatCompactMoney(mtdValue)}</span>
                 </div>
             </div>
-            <div class="row g-3">
+            <div class="row g-0">
             <div class="col-lg-7">
-                <div class="fin-action-card">
-                    <h6><i class="bi bi-truck text-info"></i> Receive fuel</h6>
+                <div class="fin-action-card" style="border-radius:0;box-shadow:none;border:none;border-right:1px solid #c5d0e0;">
+                    <h6><i class="bi bi-truck text-info"></i> Receive Items</h6>
                     <form id="stockForm" class="intl-form">
                         <div class="form-section">
                             <div class="form-section-title">Delivery</div>
@@ -10289,13 +10587,13 @@ async function renderStock() {
                         <div class="form-section">
                             <div class="form-section-title">Line items</div>
                             <div class="table-responsive intl-table-wrap" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-                                <table class="table table-sm mb-0 align-middle" id="offloadTable" style="min-width:100%;">
-                                    <thead style="background:#f8fafc;">
+                                <table class="table table-sm mb-0 align-middle qb-cart-table" id="offloadTable" style="min-width:100%;">
+                                    <thead>
                                         <tr>
-                                            <th style="width:34%;">Product</th>
-                                            <th style="width:18%;" class="text-end">Qty (L)</th>
-                                            <th style="width:20%;" class="text-end">Cost / L</th>
-                                            <th style="width:20%;" class="text-end">Line total</th>
+                                            <th style="width:34%;">Item</th>
+                                            <th style="width:18%;" class="text-end">Qty</th>
+                                            <th style="width:20%;" class="text-end">Cost</th>
+                                            <th style="width:20%;" class="text-end">Ext. Cost</th>
                                             <th style="width:8%;"></th>
                                         </tr>
                                     </thead>
@@ -10331,7 +10629,7 @@ async function renderStock() {
             <div class="col-lg-5">
                 <div class="fin-ledger-card">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Offloading History</h5>
+                        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Receiving History</h5>
                         <span class="badge bg-light text-muted border">${stock.length} record(s)</span>
                     </div>
                     <div class="table-responsive intl-table-wrap" style="max-height:480px; overflow:auto;">
@@ -10377,9 +10675,27 @@ async function renderStock() {
 
     html += `</tbody></table></div>
                     <p class="small text-muted mt-2 mb-0"><i class="bi bi-info-circle"></i> Reverse keeps the record and undoes stock &amp; supplier balance. It does not permanently delete.</p>
-                </div></div></div></div>`;
+                </div></div></div></div></div></div>`;
 
     document.getElementById('pageContent').innerHTML = html;
+
+    // QB receiving rail actions
+    (function() {
+        const hist = document.querySelector('#pageContent .card-box, #pageContent .fin-ledger-card');
+        const hBtn = document.getElementById('qbRecvHistory');
+        if (hBtn && hist) hBtn.onclick = function() { hist.scrollIntoView({ behavior: 'smooth' }); };
+        const vBtn = document.getElementById('qbRecvVendor');
+        if (vBtn) vBtn.onclick = function() {
+            const el = document.getElementById('recSupplier');
+            if (el) el.focus();
+        };
+        const nBtn = document.getElementById('qbRecvNew');
+        if (nBtn) nBtn.onclick = function() {
+            const f = document.getElementById('stockForm');
+            if (f) f.reset();
+            toast('Ready for new receiving');
+        };
+    })();
 
     // ---- Offload row management ----
     function addOffloadRow(product = '', qty = '', cost = '') {
