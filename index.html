@@ -3982,13 +3982,75 @@
         .qb-hist-table .num { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
         .qb-hist-table .amount-cell { font-weight: 750; color: #0b2c6b; }
 
-        /* Hide old ms-header/kpi chrome when using QB shell */
+        /* Hide old ms-header/kpi chrome when using POS shell */
         .make-sales-page > .ms-header,
         .make-sales-page > .ms-kpis { display: none !important; }
-        .make-sales-page .ms-layout { display: contents; }
-
-        /* Receiving (stock) QB layout reuses same shell classes */
-        .qb-recv-shell { /* alias */ }
+        .make-sales-page .ms-layout {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            gap: 0 !important;
+            grid-template-columns: none !important;
+        }
+        .make-sales-page .sales-form-panel {
+            max-width: none !important;
+            width: 100% !important;
+            position: static !important;
+        }
+        .make-sales-page .ms-form-body {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            padding-bottom: 8px;
+        }
+        .make-sales-page #cartBox {
+            flex: 1 1 auto;
+            min-height: 220px;
+            display: flex;
+            flex-direction: column;
+        }
+        .make-sales-page .qb-pos-cart-wrap {
+            flex: 1 1 auto;
+            min-height: 180px;
+        }
+        .make-sales-page .qb-pos-stage {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: 100%;
+        }
+        .make-sales-page .qb-pos-shell {
+            width: 100%;
+            max-width: none;
+        }
+        .page-content:has(.qb-pos-shell) {
+            max-width: none !important;
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+        #qbHistoryView {
+            flex-direction: column;
+            width: 100%;
+        }
+        #qbHistoryView .sales-history-wrap {
+            flex: 1 1 auto;
+            max-height: none;
+            min-height: 320px;
+            border-radius: 0;
+            border-left: none;
+            border-right: none;
+        }
+        #qbHistoryView .sales-history-table {
+            min-width: 100%;
+        }
+        /* Clean receiving */
+        .fin-workspace:has(.qb-pos-shell) {
+            max-width: none;
+        }
+        .fin-workspace .qb-pos-shell {
+            width: 100%;
+        }
 
     </style>
 </head>
@@ -7189,11 +7251,10 @@ async function renderSales() {
                 </div>
                 <div class="qb-pos-stage">
                     <div class="ms-layout" style="display:flex;flex-direction:column;flex:1;min-height:0;">
-                <div class="ms-form-card sales-form-panel" style="border-radius:0;border:none;box-shadow:none;">
-                    <div class="ms-form-head" style="background:#0b2c6b;color:#fff;">
+                <div class="ms-form-card sales-form-panel" id="qbSaleView" style="border-radius:0;border:none;box-shadow:none;flex:1;min-height:0;display:flex;flex-direction:column;">
+                    <div class="ms-form-head" style="background:#0b2c6b;color:#fff;border-radius:0;">
                         <i class="bi bi-cart-check" style="color:#f0c14b;"></i>
-                        <h6 style="color:#fff;">Make a Sale</h6>
-                        <span class="ms-form-badge" style="background:rgba(255,255,255,0.15);color:#fff;">QuickBooks-style POS</span>
+                        <h6 style="color:#fff;margin:0;">Make a Sale</h6>
                     </div>
                     <div class="ms-form-body">
                         <div class="ms-block">
@@ -7304,20 +7365,14 @@ async function renderSales() {
                             </div>
                         </div>
 
-                        <div id="cartBox" class="mb-3"></div>
-                        <button type="button" class="ms-complete-btn" id="completeSaleBtn" disabled>
-                            <i class="bi bi-check-circle"></i> Complete sale
-                        </button>
-                        <div class="ms-shortcuts">
-                            <kbd>Enter</kbd> add · <kbd>F9</kbd> complete · <kbd>F2</kbd> qty
-                        </div>
+                        <div id="cartBox" class="mb-3" style="flex:1;min-height:240px;"></div>
                     </div>
                 </div>
 
-                <div class="ms-history-card sales-history-panel">
-                    <div class="ms-hist-head">
-                        <h6><i class="bi bi-clock-history"></i> Sales history</h6>
-                        <span class="ms-count" id="salesCountLabel">Showing latest 100 of ${sales.length}</span>
+                <div class="ms-history-card sales-history-panel" id="qbHistoryView" style="display:none;flex:1;min-height:0;border-radius:0;border:none;box-shadow:none;margin:0;">
+                    <div class="ms-hist-head" style="background:#0b2c6b;color:#fff;border-radius:0;">
+                        <h6 style="color:#fff;"><i class="bi bi-clock-history"></i> Sales History</h6>
+                        <span class="ms-count" id="salesCountLabel" style="background:rgba(255,255,255,0.15);color:#fff;">Latest 100 of ${sales.length}</span>
                     </div>
                     <div class="ms-filters">
                         <input type="search" class="form-control ms-search" id="salesSearch" placeholder="Search product, cashier, customer…">
@@ -7434,9 +7489,10 @@ async function renderSales() {
     const cartBox = document.getElementById('cartBox');
     const completeBtn = document.getElementById('completeSaleBtn');
 
-    // ---- QuickBooks-style left rail actions ----
+    // ---- Left rail actions ----
     (function wireQbRail() {
-        const histPanel = document.querySelector('.sales-history-panel, .ms-history-card');
+        const saleView = document.getElementById('qbSaleView');
+        const histPanel = document.getElementById('qbHistoryView');
         const actHistory = document.getElementById('qbActHistory');
         const actClear = document.getElementById('qbActClear');
         const actNew = document.getElementById('qbActNewSale');
@@ -7448,11 +7504,21 @@ async function renderSales() {
             });
             if (el && !el.classList.contains('primary')) el.classList.add('active');
         }
+        function showSale() {
+            if (saleView) saleView.style.display = 'flex';
+            if (histPanel) histPanel.style.display = 'none';
+        }
+        function showHistory() {
+            if (saleView) saleView.style.display = 'none';
+            if (histPanel) histPanel.style.display = 'flex';
+        }
         if (actHistory) actHistory.onclick = function() {
             setActive(this);
-            if (histPanel) histPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showHistory();
         };
         if (actClear) actClear.onclick = function() {
+            showSale();
+            setActive(actNew);
             if (!cart.length) { toast('Cart is already empty', 'info'); return; }
             if (!confirm('Clear the current sale cart?')) return;
             cart.length = 0;
@@ -7461,23 +7527,25 @@ async function renderSales() {
         };
         if (actNew) actNew.onclick = function() {
             setActive(this);
+            showSale();
             cart.length = 0;
             renderCartBox();
             const q = document.getElementById('saleQty');
             if (q) q.value = '';
             const p = document.getElementById('saleProduct');
             if (p) p.value = '';
-            toast('Ready for a new sale');
         };
         if (actCust) actCust.onclick = function() {
             setActive(this);
+            showSale();
             const el = document.getElementById('saleCustomerSelect');
-            if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+            if (el) el.focus();
         };
         if (actDisc) actDisc.onclick = function() {
             setActive(this);
+            showSale();
             const el = document.getElementById('saleDiscType');
-            if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+            if (el) el.focus();
         };
     })();
 
@@ -8038,7 +8106,7 @@ async function renderSales() {
         } finally {
             btn.dataset.submitting = '0';
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-check-circle"></i> Complete sale';
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i>Take Payment';
             // Refresh the page AFTER we've reset the button state.
             // Wrapped in its own try so a render failure doesn't undo the toast.
             try { await renderSales(); } catch (rErr) {
@@ -10537,14 +10605,14 @@ async function renderStock() {
                 <div class="fin-title-row">
                     <div>
                         <h4><i class="bi bi-truck"></i> Receiving</h4>
-                        <div class="fin-sub">Purchase / offloading — QuickBooks-style</div>
+                        <div class="fin-sub">Record deliveries and update stock</div>
                     </div>
                     <span class="fin-period-chip"><i class="bi bi-calendar3"></i> This month · ${mtdLitres.toFixed(0)} L · ${formatCompactMoney(mtdValue)}</span>
                 </div>
             </div>
-            <div class="row g-0">
-            <div class="col-lg-7">
-                <div class="fin-action-card" style="border-radius:0;box-shadow:none;border:none;border-right:1px solid #c5d0e0;">
+            <div class="row g-0" id="qbRecvSaleView">
+            <div class="col-12">
+                <div class="fin-action-card" style="border-radius:0;box-shadow:none;border:none;">
                     <h6><i class="bi bi-truck text-info"></i> Receive Items</h6>
                     <form id="stockForm" class="intl-form">
                         <div class="form-section">
@@ -10620,14 +10688,16 @@ async function renderStock() {
                                     <div class="fw-bold text-success fs-5" id="offloadTotal" style="font-variant-numeric:tabular-nums;">0</div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-intl btn-intl-success"><i class="bi bi-check2-circle"></i> Receive &amp; generate voucher</button>
+                            <button type="submit" class="btn btn-intl btn-intl-success"><i class="bi bi-check2-circle"></i> Receive stock</button>
                         </div>
                     </form>
                 </div>
             </div>
 
-            <div class="col-lg-5">
-                <div class="fin-ledger-card">
+            </div>
+            <div class="row g-0" id="qbRecvHistoryView" style="display:none;">
+            <div class="col-12">
+                <div class="fin-ledger-card" style="border-radius:0;box-shadow:none;border:none;">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h5 class="mb-0"><i class="bi bi-clock-history"></i> Receiving History</h5>
                         <span class="badge bg-light text-muted border">${stock.length} record(s)</span>
@@ -10679,21 +10749,45 @@ async function renderStock() {
 
     document.getElementById('pageContent').innerHTML = html;
 
-    // QB receiving rail actions
+    // Receiving left rail actions
     (function() {
-        const hist = document.querySelector('#pageContent .card-box, #pageContent .fin-ledger-card');
+        const saleView = document.getElementById('qbRecvSaleView');
+        const histView = document.getElementById('qbRecvHistoryView');
+        function setActive(el) {
+            document.querySelectorAll('.qb-pos-rail .qb-act').forEach(a => {
+                if (!a.classList.contains('primary')) a.classList.remove('active');
+            });
+            if (el && !el.classList.contains('primary')) el.classList.add('active');
+        }
+        function showRecv() {
+            if (saleView) saleView.style.display = '';
+            if (histView) histView.style.display = 'none';
+        }
+        function showHist() {
+            if (saleView) saleView.style.display = 'none';
+            if (histView) histView.style.display = '';
+        }
         const hBtn = document.getElementById('qbRecvHistory');
-        if (hBtn && hist) hBtn.onclick = function() { hist.scrollIntoView({ behavior: 'smooth' }); };
+        if (hBtn) hBtn.onclick = function() { setActive(this); showHist(); };
         const vBtn = document.getElementById('qbRecvVendor');
         if (vBtn) vBtn.onclick = function() {
+            setActive(this); showRecv();
             const el = document.getElementById('recSupplier');
             if (el) el.focus();
         };
         const nBtn = document.getElementById('qbRecvNew');
         if (nBtn) nBtn.onclick = function() {
+            setActive(this); showRecv();
             const f = document.getElementById('stockForm');
             if (f) f.reset();
-            toast('Ready for new receiving');
+        };
+        // Primary receive button submits the form
+        const sBtn = document.getElementById('qbRecvSave');
+        if (sBtn) sBtn.onclick = function(e) {
+            e.preventDefault();
+            showRecv();
+            const f = document.getElementById('stockForm');
+            if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
         };
     })();
 
