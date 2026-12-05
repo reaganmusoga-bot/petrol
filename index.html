@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PetroManager Pro v1.8 — Musoga Reagan</title>
+    <title>PetroManager Pro v2.0 — Reagan Musoga</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="manifest" href="manifest.json">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
@@ -4103,7 +4103,7 @@
                     <button type="button" id="cancelCreateCompanyBtn" class="gate-setup">Back to sign in</button>
                     <div id="createCompanyResult" class="text-center mt-3 small"></div>
                 </div>
-                <div class="login-panel-foot">PetroManager Pro · <strong>v1.7.0</strong> · Musoga Reagan © 2026</div>
+                <div class="login-panel-foot">PetroManager Pro · <strong>v2.0</strong> · Reagan Musoga © 2026</div>
             </section>
         </div>
     </div>
@@ -4142,7 +4142,7 @@
                     <span id="sidebarUser">—</span>
                     <span class="ms-auto badge bg-secondary" id="sidebarRole">—</span>
                 </div>
-                <div class="signature">⚡ Musoga Reagan © 2026 · v1.7.0 · Lions-style home</div>
+                <div class="signature">Reagan Musoga © 2026 · v2.0</div>
             </div>
         </nav>
         <div class="main-content">
@@ -4166,7 +4166,6 @@
                     <input type="search" id="globalSearch" placeholder="Find sale, customer, tank, or report" autocomplete="off">
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <button class="theme-toggle" id="themeToggle" title="Toggle Dark Mode"><i class="bi bi-moon-fill"></i></button>
                     <select id="stationSelector" class="form-select form-select-sm" style="max-width:160px;">
                         <option value="">All Stations</option>
                     </select>
@@ -4353,7 +4352,7 @@ const auth = firebase.auth();
 db.enablePersistence({ synchronizeTabs: true }).catch(err => console.warn('Persistence not enabled', err));
 
 // ===== App constants =====
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '2.0.0';
 const LOW_STOCK_THRESHOLD = 500; // L — single source of truth for "low stock"
 const AUTO_LOGOUT_MS = 8 * 60 * 60 * 1000; // 8 hours
 const LOGIN_MAX_ATTEMPTS = 5;
@@ -5206,13 +5205,76 @@ async function adjustInventory(stationId, product, delta, costPrice = null, reas
 
 // ===== License packages (stations + users) =====
 const LICENSE_CONTACT = '0703796153';
-const LICENSE_PACKAGES = [
+let LICENSE_PACKAGES = [
     { id: 'starter',    name: 'Starter',    stations: '1–2',       users: '1–10',       monthly: 27,  yearly: 275,  stationsMax: 2,    usersMax: 10 },
     { id: 'growth',     name: 'Growth',     stations: '1–4',       users: '1–15',       monthly: 49,  yearly: 499,  stationsMax: 4,    usersMax: 15 },
     { id: 'business',   name: 'Business',   stations: '1–8',       users: '1–30',       monthly: 100, yearly: 1000, stationsMax: 8,    usersMax: 30 },
     { id: 'enterprise', name: 'Enterprise', stations: 'Unlimited', users: 'Unlimited',  monthly: 140, yearly: 1500, stationsMax: null, usersMax: null }
 ];
-const LICENSE_TRAINING_PER_STATION = 30; // USD transport & training per station
+let LICENSE_TRAINING_PER_STATION = 30; // USD transport & training per station
+
+// Default dashboard advert (overridable by Super Admin in Firestore app_config/dashboard_ad)
+let DASHBOARD_AD = {
+    label: 'PetroManager Pro',
+    title: 'Run your station smarter',
+    sub: 'Meters · shifts · payables · reports in one place'
+};
+
+async function loadAppConfig() {
+    try {
+        if (typeof db === 'undefined' || !db) return;
+        const pkgDoc = await db.collection('app_config').doc('license_packages').get();
+        if (pkgDoc.exists) {
+            const d = pkgDoc.data() || {};
+            if (Array.isArray(d.packages) && d.packages.length) {
+                LICENSE_PACKAGES = d.packages.map(p => ({
+                    id: p.id,
+                    name: p.name || p.id,
+                    stations: p.stations || '',
+                    users: p.users || '',
+                    monthly: Number(p.monthly) || 0,
+                    yearly: Number(p.yearly) || 0,
+                    stationsMax: p.stationsMax == null ? null : Number(p.stationsMax),
+                    usersMax: p.usersMax == null ? null : Number(p.usersMax)
+                }));
+            }
+            if (d.trainingPerStation != null) LICENSE_TRAINING_PER_STATION = Number(d.trainingPerStation) || LICENSE_TRAINING_PER_STATION;
+        }
+        const adDoc = await db.collection('app_config').doc('dashboard_ad').get();
+        if (adDoc.exists) {
+            const a = adDoc.data() || {};
+            DASHBOARD_AD = {
+                label: a.label || DASHBOARD_AD.label,
+                title: a.title || DASHBOARD_AD.title,
+                sub: a.sub || DASHBOARD_AD.sub
+            };
+        }
+    } catch (err) {
+        console.warn('loadAppConfig:', err && err.message);
+    }
+}
+
+async function saveLicensePackagesConfig() {
+    await db.collection('app_config').doc('license_packages').set({
+        packages: LICENSE_PACKAGES,
+        trainingPerStation: LICENSE_TRAINING_PER_STATION,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedBy: (state.user && state.user.id) || null
+    }, { merge: true });
+}
+
+async function saveDashboardAdConfig(ad) {
+    DASHBOARD_AD = {
+        label: (ad.label || '').trim() || 'PetroManager Pro',
+        title: (ad.title || '').trim() || 'Run your station smarter',
+        sub: (ad.sub || '').trim() || ''
+    };
+    await db.collection('app_config').doc('dashboard_ad').set({
+        ...DASHBOARD_AD,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedBy: (state.user && state.user.id) || null
+    }, { merge: true });
+}
 
 function licensePackagesTableHtml(compact) {
     const rows = LICENSE_PACKAGES.map(p => `
@@ -5660,17 +5722,8 @@ async function sendDailyReportEmail() {
     }
 }
 
-// ===== Theme toggle =====
-function toggleDarkMode() {
-    const html = document.documentElement;
-    const current = html.getAttribute('data-theme');
-    const newTheme = current === 'dark' ? 'light' : 'dark';
-    html.setAttribute('data-theme', newTheme);
-    safeStorage.set('petro_theme', newTheme);
-    const icon = document.querySelector('#themeToggle i');
-    if (icon) { icon.className = newTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill'; }
-    toast(newTheme === 'dark' ? '🌙 Dark mode enabled' : '☀️ Light mode enabled', 'info');
-}
+// ===== Theme toggle (removed — light mode only) =====
+function toggleDarkMode() { /* theme switch disabled */ }
 
 // ===== Online/Offline =====
 function updateOnlineStatus() {
@@ -6812,6 +6865,7 @@ async function renderPage(page) {
 
 // ===== DOM Ready =====
 document.addEventListener('DOMContentLoaded', async function() {
+    try { await loadAppConfig(); } catch (_) {}
     await loadUsernamesForAutocomplete();
     const restored = await tryRestoreSession();
     if (!restored) {
@@ -7137,7 +7191,7 @@ async function renderDashboard() {
             <span class="hs-label">${esc(t.label)}</span>
         </button>`).join('');
 
-    // Right panel — QuickBooks POS style: quick actions + ad/promo slot
+    // Right panel: quick actions + advert slot
     const qaItems = isCashier
         ? [
             { page: 'sales', label: 'New sale', icon: 'bi-cart-plus' },
@@ -7155,6 +7209,17 @@ async function renderDashboard() {
         `<button type="button" class="hs-qa-btn" data-page="${esc(q.page)}"><i class="bi ${esc(q.icon)}"></i><span>${esc(q.label)}</span></button>`
     ).join('');
 
+    const isSuper = typeof isSuperAdmin === 'function' && isSuperAdmin(user.role);
+    const ad = (typeof DASHBOARD_AD === 'object' && DASHBOARD_AD) ? DASHBOARD_AD : {
+        label: 'PetroManager Pro', title: 'Run your station smarter', sub: 'Meters · shifts · payables · reports in one place'
+    };
+    const adEditHtml = isSuper ? `
+        <div class="hs-ad-edit mt-2">
+            <button type="button" class="btn btn-sm btn-outline-light w-100" id="editDashboardAdBtn" style="border-radius:8px;font-weight:600;">
+                <i class="bi bi-pencil-square"></i> Edit advert
+            </button>
+        </div>` : '';
+
     const pageEl = document.getElementById('pageContent');
     if (pageEl) {
         pageEl.innerHTML = `
@@ -7166,13 +7231,44 @@ async function renderDashboard() {
                     <h6>Quick actions</h6>
                     ${qaHtml}
                 </div>
-                <div class="hs-ad-slot">
-                    <div class="ad-label">PetroManager Pro</div>
-                    <div class="ad-title">Run your station smarter</div>
-                    <div class="ad-sub">Meters · shifts · payables · reports in one place</div>
+                <div class="hs-ad-slot" id="dashboardAdSlot">
+                    <div class="ad-label">${esc(ad.label || '')}</div>
+                    <div class="ad-title">${esc(ad.title || '')}</div>
+                    <div class="ad-sub">${esc(ad.sub || '')}</div>
+                    ${adEditHtml}
                 </div>
             </aside>
-        </div>`;
+        </div>
+        ${isSuper ? `
+        <div class="modal fade" id="dashboardAdModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header" style="background:#0b2c6b;color:#fff;">
+                        <h5 class="modal-title"><i class="bi bi-megaphone"></i> Dashboard advert</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Label</label>
+                            <input type="text" class="form-control" id="adLabelInput" value="${esc(ad.label || '')}" maxlength="60">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-control" id="adTitleInput" value="${esc(ad.title || '')}" maxlength="80">
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label">Subtitle</label>
+                            <textarea class="form-control" id="adSubInput" rows="2" maxlength="160">${esc(ad.sub || '')}</textarea>
+                        </div>
+                        <div id="adSaveResult" class="small mt-2"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="saveDashboardAdBtn"><i class="bi bi-save"></i> Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>` : ''}`;
     }
     document.querySelectorAll('.hs-rail-btn, .hs-tile, .hs-qa-btn').forEach(el => {
         el.addEventListener('click', function () {
@@ -7180,6 +7276,37 @@ async function renderDashboard() {
             if (page && typeof navigate === 'function') navigate(page);
         });
     });
+
+    // Super Admin: edit dashboard advert
+    const editAdBtn = document.getElementById('editDashboardAdBtn');
+    if (editAdBtn) {
+        editAdBtn.onclick = function() {
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('dashboardAdModal'));
+            modal.show();
+        };
+        const saveAdBtn = document.getElementById('saveDashboardAdBtn');
+        if (saveAdBtn) {
+            saveAdBtn.onclick = async function() {
+                if (lockSubmit(this, 'Saving...')) return;
+                const label = (document.getElementById('adLabelInput').value || '').trim();
+                const title = (document.getElementById('adTitleInput').value || '').trim();
+                const sub = (document.getElementById('adSubInput').value || '').trim();
+                const res = document.getElementById('adSaveResult');
+                try {
+                    await saveDashboardAdConfig({ label, title, sub });
+                    if (res) res.innerHTML = '<span class="text-success">Saved.</span>';
+                    toast('Dashboard advert updated', 'success');
+                    const inst = bootstrap.Modal.getInstance(document.getElementById('dashboardAdModal'));
+                    if (inst) inst.hide();
+                    renderDashboard();
+                } catch (err) {
+                    unlockSubmit(this);
+                    if (res) res.innerHTML = '<span class="text-danger">' + esc(err.message) + '</span>';
+                    toast('Error: ' + err.message, 'danger');
+                }
+            };
+        }
+    }
 }
 
 async function renderSales() {
@@ -16193,7 +16320,7 @@ async function renderCompanyProfile() {
                         </form>
                         <div id="companyUpdateResult" class="mt-2 small"></div>
                         <div class="mt-3 text-center" style="font-size:0.75rem;color:#6c7a8e;border-top:1px solid #eef0f3;padding-top:12px;">
-                            <i class="bi bi-code"></i> Built with ❤️ by <strong>Musoga Reagan</strong> © 2026
+                            <i class="bi bi-code"></i> Built by <strong>Reagan Musoga</strong> · v2.0 · © 2026
                         </div>
                     </div>
                     <div class="card-box mt-3">
@@ -17985,6 +18112,49 @@ async function renderLicenses() {
             </div>
             <h6 class="fw-bold mb-2">Packages</h6>
             ${licensePackagesTableHtml(false)}
+            <div class="mt-4 pt-3 border-top">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-currency-dollar"></i> Adjust package prices</h6>
+                    <button type="button" class="btn btn-sm btn-primary" id="savePackagePricesBtn"><i class="bi bi-save"></i> Save prices</button>
+                </div>
+                <p class="small text-muted mb-2">Update monthly and yearly USD prices for subscriber packages. Changes apply system-wide.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-2">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Package</th>
+                                <th class="text-end">Monthly (USD)</th>
+                                <th class="text-end">Yearly (USD)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pkgPriceBody">
+${LICENSE_PACKAGES.map((p, i) => `
+                <tr>
+                    <td><strong>${esc(p.name)}</strong><div class="small text-muted">${esc(p.stations)} stations · ${esc(p.users)} users</div></td>
+                    <td class="text-end" style="width:140px;">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control pkg-monthly" data-idx="${i}" min="0" step="1" value="${Number(p.monthly)||0}">
+                        </div>
+                    </td>
+                    <td class="text-end" style="width:140px;">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control pkg-yearly" data-idx="${i}" min="0" step="1" value="${Number(p.yearly)||0}">
+                        </div>
+                    </td>
+                </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="form-label small mb-0">Transport &amp; training / station (USD)</label>
+                        <input type="number" class="form-control form-control-sm" id="pkgTrainingInput" min="0" step="1" value="${Number(LICENSE_TRAINING_PER_STATION)||0}" style="max-width:140px;">
+                    </div>
+                </div>
+                <div id="pkgPriceResult" class="small mt-2"></div>
+            </div>
         </div>
         <div class="card-box">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -18130,6 +18300,35 @@ async function renderLicenses() {
         </div>`;
 
     document.getElementById('pageContent').innerHTML = html;
+
+    // Save package prices (Super Admin)
+    const savePkgBtn = document.getElementById('savePackagePricesBtn');
+    if (savePkgBtn) {
+        savePkgBtn.onclick = async function() {
+            if (lockSubmit(this, 'Saving...')) return;
+            const res = document.getElementById('pkgPriceResult');
+            try {
+                document.querySelectorAll('#pkgPriceBody tr').forEach((tr, i) => {
+                    if (!LICENSE_PACKAGES[i]) return;
+                    const m = tr.querySelector('.pkg-monthly');
+                    const y = tr.querySelector('.pkg-yearly');
+                    if (m) LICENSE_PACKAGES[i].monthly = Math.max(0, Number(m.value) || 0);
+                    if (y) LICENSE_PACKAGES[i].yearly = Math.max(0, Number(y.value) || 0);
+                });
+                const trainEl = document.getElementById('pkgTrainingInput');
+                if (trainEl) LICENSE_TRAINING_PER_STATION = Math.max(0, Number(trainEl.value) || 0);
+                await saveLicensePackagesConfig();
+                if (res) res.innerHTML = '<span class="text-success">Package prices saved.</span>';
+                toast('Package prices updated', 'success');
+                unlockSubmit(this);
+                renderLicenses();
+            } catch (err) {
+                unlockSubmit(this);
+                if (res) res.innerHTML = '<span class="text-danger">' + esc(err.message) + '</span>';
+                toast('Error: ' + err.message, 'danger');
+            }
+        };
+    }
 
     // Helper to open the modal in "add" mode
     function openAddModal(companyId) {
@@ -18288,7 +18487,7 @@ console.log('Part 11 loaded – License Manager for Super Admin');
 </script>
 <script>
 // ============================================================
-// PETROMANAGER PRO v1.7.0 — FINAL PAGE REGISTRY (LAUNCH)
+// PETROMANAGER PRO v2.0 — FINAL PAGE REGISTRY (LAUNCH)
 // ============================================================
 // Runs after all other parts. Ensures every menu page has a renderer
 // registered, even if a part failed to load or was reordered.
