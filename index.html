@@ -4066,6 +4066,109 @@
         #qbHistoryView .sales-history-table {
             min-width: 100%;
         }
+
+        /* Dual save action bars (Sales + Receiving) */
+        .pos-dual-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            align-items: stretch;
+        }
+        .pos-dual-actions .pos-btn {
+            flex: 1 1 160px;
+            min-height: 48px;
+            border-radius: 12px;
+            font-weight: 750;
+            font-size: 0.92rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+            letter-spacing: 0.01em;
+        }
+        .pos-dual-actions .pos-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.04);
+        }
+        .pos-dual-actions .pos-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            filter: none;
+        }
+        .pos-dual-actions .pos-btn-save {
+            background: #fff;
+            color: #0b2c6b;
+            border: 2px solid #0b2c6b !important;
+            box-shadow: 0 2px 8px rgba(11, 44, 107, 0.08);
+        }
+        .pos-dual-actions .pos-btn-save:hover:not(:disabled) {
+            background: #f0f5ff;
+            box-shadow: 0 6px 16px rgba(11, 44, 107, 0.12);
+        }
+        .pos-dual-actions .pos-btn-print {
+            background: linear-gradient(135deg, #0b2c6b 0%, #1347a0 100%);
+            color: #fff;
+            box-shadow: 0 8px 20px rgba(11, 44, 107, 0.22);
+        }
+        .pos-dual-actions .pos-btn-print:hover:not(:disabled) {
+            box-shadow: 0 12px 26px rgba(11, 44, 107, 0.3);
+        }
+        .pos-dual-actions .pos-btn-print i { color: #f0c14b; }
+        .qb-pos-footer {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .qb-pos-footer .pos-dual-actions {
+            margin-top: 0;
+            padding: 12px 14px 14px;
+            background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+            border-top: 1px solid #e2e8f0;
+        }
+        .recv-totals-bar {
+            background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+            border-radius: 14px;
+            padding: 14px 16px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 12px;
+        }
+        .recv-totals-bar .rt-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .recv-totals-bar .rt-cell .rt-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+        .recv-totals-bar .rt-cell .rt-val {
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: #0b2c6b;
+            font-size: 1.05rem;
+            margin-top: 2px;
+        }
+        .recv-totals-bar .rt-cell.grand .rt-val {
+            color: #047857;
+            font-size: 1.35rem;
+        }
+        .qb-pos-shell .fin-action-card h6,
+        .qb-pos-shell .ms-form-head h6 {
+            letter-spacing: -0.02em;
+        }
+        .qb-pos-shell .fin-action-card {
+            background: #fff;
+        }
+
         /* Clean receiving */
         .fin-workspace:has(.qb-pos-shell) {
             max-width: none;
@@ -7396,7 +7499,7 @@ async function renderSales() {
                     <button type="button" class="qb-act" id="qbActDiscount" title="Discount"><i class="bi bi-percent"></i>Discount</button>
                     <button type="button" class="qb-act" id="qbActHistory" title="Sales History"><i class="bi bi-clock-history"></i>History</button>
                     <button type="button" class="qb-act" id="qbActClear" title="Clear cart"><i class="bi bi-x-circle"></i>Clear</button>
-                    <button type="button" class="qb-act primary" id="completeSaleBtn" disabled title="Take Payment"><i class="bi bi-check2-circle"></i>Take Payment</button>
+                    <button type="button" class="qb-act primary" id="completeSaleBtn" disabled title="Save &amp; Print"><i class="bi bi-printer"></i>Save &amp; Print</button>
                 </div>
                 <div class="qb-pos-stage">
                     <div class="ms-layout" style="display:flex;flex-direction:column;flex:1;min-height:0;">
@@ -7827,6 +7930,14 @@ async function renderSales() {
                         <div class="t-cell"><div class="t-label">Items</div><div class="t-val">0</div></div>
                         <div class="t-cell grand"><div class="t-label">Total</div><div class="t-val">0</div></div>
                     </div>
+                    <div class="pos-dual-actions">
+                        <button type="button" class="pos-btn pos-btn-save" id="saleSaveOnlyBtn" disabled title="Save sale without printing">
+                            <i class="bi bi-check2"></i> Save only
+                        </button>
+                        <button type="button" class="pos-btn pos-btn-print" id="saleSavePrintBtn" disabled title="Save sale and print receipt">
+                            <i class="bi bi-printer"></i> Save &amp; Print
+                        </button>
+                    </div>
                 </div>`;
             if (completeBtn) completeBtn.disabled = true;
             return;
@@ -7877,11 +7988,23 @@ async function renderSales() {
                     <div class="t-cell"><div class="t-label">Items</div><div class="t-val">${cart.length}</div></div>
                     <div class="t-cell grand"><div class="t-label">Total</div><div class="t-val">${formatMoney(total, defaultCurrencySymbol)}</div></div>
                 </div>
+                <div class="pos-dual-actions">
+                    <button type="button" class="pos-btn pos-btn-save" id="saleSaveOnlyBtn" title="Save sale without printing">
+                        <i class="bi bi-check2"></i> Save only
+                    </button>
+                    <button type="button" class="pos-btn pos-btn-print" id="saleSavePrintBtn" title="Save sale and print receipt">
+                        <i class="bi bi-printer"></i> Save &amp; Print
+                    </button>
+                </div>
             </div>`;
         if (completeBtn) completeBtn.disabled = false;
         cartBox.querySelectorAll('.remove-cart').forEach(b => {
             b.onclick = function() { cart.splice(Number(this.dataset.i), 1); renderCartBox(); };
         });
+        const saveOnly = document.getElementById('saleSaveOnlyBtn');
+        const savePrint = document.getElementById('saleSavePrintBtn');
+        if (saveOnly) saveOnly.onclick = function() { completeSale(false); };
+        if (savePrint) savePrint.onclick = function() { completeSale(true); };
     }
 
     // ---- Add to cart ----
@@ -7919,11 +8042,17 @@ async function renderSales() {
         if (e.key === 'Enter') { e.preventDefault(); addCurrentLineToCart(); }
     });
 
-    // ---- Complete sale ----
-    completeBtn.onclick = async function() {
+    // ---- Complete sale (doPrint: show receipt/invoice) ----
+    async function completeSale(doPrint) {
         if (!cart.length) return;
-        if (this.dataset.submitting === '1') return;
-        this.dataset.submitting = '1';
+        const actionBtns = [
+            completeBtn,
+            document.getElementById('saleSaveOnlyBtn'),
+            document.getElementById('saleSavePrintBtn')
+        ].filter(Boolean);
+        if (actionBtns.some(b => b.dataset.submitting === '1')) return;
+        actionBtns.forEach(b => { b.dataset.submitting = '1'; b.disabled = true; });
+        const printMode = doPrint !== false;
 
         const stationId = String(cart[0].stationId);
         const cashierId = document.getElementById('saleCashier').value;
@@ -7945,7 +8074,7 @@ async function renderSales() {
             await assertDayOpen(stationId, dayCheck);
         } catch (dayErr) {
             toast(dayErr.message, 'danger');
-            this.dataset.submitting = '0';
+            actionBtns.forEach(b => { b.dataset.submitting = '0'; b.disabled = false; });
             return;
         }
 
@@ -7958,13 +8087,13 @@ async function renderSales() {
 
         if (payment === 'credit' && !customerId) {
             toast('Credit sales require a registered customer. Select a customer from the list.', 'warning');
-            this.dataset.submitting = '0';
+            actionBtns.forEach(b => { b.dataset.submitting = '0'; b.disabled = false; });
             return;
         }
 
-        const btn = this;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="bi bi-hourglass"></i> Processing...';
+        actionBtns.forEach(b => {
+            b.innerHTML = '<i class="bi bi-hourglass"></i> Processing...';
+        });
 
         try {
             const transactionId = 'TXN_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
@@ -8212,7 +8341,7 @@ async function renderSales() {
                 ]
             });
 
-            toast('Sale complete!', 'success');
+            toast(printMode ? 'Sale complete — receipt ready' : 'Sale saved', 'success');
             const cashierName = (state.cashiers.find(c => c.id === cashierId) || {}).name || '—';
             const receiptData = {
                 transactionId,
@@ -8229,17 +8358,25 @@ async function renderSales() {
                 date: saleDateValue || todayISO,
                 currency: currency || defaultCurrencySymbol
             };
-            try { printReceipt(receiptData); } catch (rErr) { console.warn('printReceipt failed:', rErr); }
-            try { showInvoice(receiptData); } catch (iErr) { console.warn('showInvoice failed:', iErr); }
+            if (printMode) {
+                try { printReceipt(receiptData); } catch (rErr) { console.warn('printReceipt failed:', rErr); }
+                try { showInvoice(receiptData); } catch (iErr) { console.warn('showInvoice failed:', iErr); }
+            }
 
             cart = [];
         } catch (err) {
             const msg = (err && err.message) ? err.message : String(err);
             toast('Sale failed: ' + msg, 'danger');
         } finally {
-            btn.dataset.submitting = '0';
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-check2-circle"></i>Take Payment';
+            actionBtns.forEach(b => {
+                b.dataset.submitting = '0';
+                b.disabled = false;
+            });
+            if (completeBtn) completeBtn.innerHTML = '<i class="bi bi-printer"></i>Save &amp; Print';
+            const so = document.getElementById('saleSaveOnlyBtn');
+            const sp = document.getElementById('saleSavePrintBtn');
+            if (so) so.innerHTML = '<i class="bi bi-check2"></i> Save only';
+            if (sp) sp.innerHTML = '<i class="bi bi-printer"></i> Save &amp; Print';
             // Refresh the page AFTER we've reset the button state.
             // Wrapped in its own try so a render failure doesn't undo the toast.
             try { await renderSales(); } catch (rErr) {
@@ -8247,7 +8384,8 @@ async function renderSales() {
                 toast('Sale saved but page refresh failed — press F5.', 'warning');
             }
         }
-    };
+    }
+    if (completeBtn) completeBtn.onclick = function() { completeSale(true); };
 
     // ---- Reverse sale ----
     document.querySelectorAll('.reverse-sale-btn').forEach(btn => {
@@ -10731,7 +10869,7 @@ async function renderStock() {
                     <button type="button" class="qb-act active" id="qbRecvNew" title="New receiving"><i class="bi bi-plus-lg"></i>New</button>
                     <button type="button" class="qb-act" id="qbRecvVendor" title="Vendor"><i class="bi bi-building"></i>Vendor</button>
                     <button type="button" class="qb-act" id="qbRecvHistory" title="History"><i class="bi bi-clock-history"></i>History</button>
-                    <button type="button" class="qb-act primary" id="qbRecvSave" title="Save receiving" form="stockForm"><i class="bi bi-check2-circle"></i>Receive</button>
+                    <button type="button" class="qb-act primary" id="qbRecvSave" title="Save &amp; Print receiving"><i class="bi bi-printer"></i>Save &amp; Print</button>
                 </div>
                 <div class="qb-pos-stage" style="padding:0;">
             <div class="fin-header" style="border-radius:0;margin:0;">
@@ -10807,21 +10945,31 @@ async function renderStock() {
                         </div>
 
                         <div class="form-section" style="border-bottom:none;">
-                            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3" style="background:#f8fafc;border-radius:12px;padding:12px 14px;border:1px solid #e2e8f0;">
-                                <div>
-                                    <div class="small text-muted text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;font-weight:700;">Subtotal</div>
-                                    <div class="fw-bold" id="offloadSubtotal" style="font-variant-numeric:tabular-nums;">0</div>
-                                </div>
-                                <div>
-                                    <div class="small text-muted text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;font-weight:700;">Freight</div>
-                                    <div class="fw-bold" id="offloadFreightDisplay" style="font-variant-numeric:tabular-nums;">0</div>
-                                </div>
-                                <div>
-                                    <div class="small text-muted text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;font-weight:700;">Total cost</div>
-                                    <div class="fw-bold text-success fs-5" id="offloadTotal" style="font-variant-numeric:tabular-nums;">0</div>
+                            <div class="recv-totals-bar">
+                                <div class="rt-row">
+                                    <div class="rt-cell">
+                                        <div class="rt-label">Subtotal</div>
+                                        <div class="rt-val" id="offloadSubtotal">0</div>
+                                    </div>
+                                    <div class="rt-cell">
+                                        <div class="rt-label">Freight</div>
+                                        <div class="rt-val" id="offloadFreightDisplay">0</div>
+                                    </div>
+                                    <div class="rt-cell grand">
+                                        <div class="rt-label">Total cost</div>
+                                        <div class="rt-val" id="offloadTotal">0</div>
+                                    </div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-intl btn-intl-success"><i class="bi bi-check2-circle"></i> Receive stock</button>
+                            <div class="pos-dual-actions">
+                                <button type="button" class="pos-btn pos-btn-save" id="recvSaveOnlyBtn" title="Save receiving without printing">
+                                    <i class="bi bi-check2"></i> Save only
+                                </button>
+                                <button type="button" class="pos-btn pos-btn-print" id="recvSavePrintBtn" title="Save receiving and print voucher">
+                                    <i class="bi bi-printer"></i> Save &amp; Print
+                                </button>
+                            </div>
+                            <input type="hidden" id="recvPrintFlag" value="1">
                         </div>
                     </form>
                 </div>
@@ -10914,14 +11062,23 @@ async function renderStock() {
             const f = document.getElementById('stockForm');
             if (f) f.reset();
         };
-        // Primary receive button submits the form
+        function submitRecv(doPrint) {
+            showRecv();
+            const flag = document.getElementById('recvPrintFlag');
+            if (flag) flag.value = doPrint ? '1' : '0';
+            const f = document.getElementById('stockForm');
+            if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }
+        // Primary receive button on rail = Save & Print
         const sBtn = document.getElementById('qbRecvSave');
         if (sBtn) sBtn.onclick = function(e) {
             e.preventDefault();
-            showRecv();
-            const f = document.getElementById('stockForm');
-            if (f) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+            submitRecv(true);
         };
+        const onlyBtn = document.getElementById('recvSaveOnlyBtn');
+        const printBtn = document.getElementById('recvSavePrintBtn');
+        if (onlyBtn) onlyBtn.onclick = function(e) { e.preventDefault(); submitRecv(false); };
+        if (printBtn) printBtn.onclick = function(e) { e.preventDefault(); submitRecv(true); };
     })();
 
     // ---- Offload row management ----
@@ -11206,20 +11363,23 @@ async function renderStock() {
             }
             toast(offMsg, 'success');
 
-            const voucherData = {
-                id: 'OFF-' + Date.now().toString(36).toUpperCase(),
-                station: stationName(stationId),
-                supplier: supplierName,
-                invoice: invoiceNo,
-                date: recDate,
-                items: items,
-                freight: freight,
-                total: totalCost,
-                paymentTerms: paymentTerms,
-                receivedBy: state.user.name || state.user.username || 'User',
-                company: await getCompany(state.user.companyId)
-            };
-            showOffloadVoucher(voucherData);
+            const wantPrint = (document.getElementById('recvPrintFlag') || {}).value !== '0';
+            if (wantPrint) {
+                const voucherData = {
+                    id: 'OFF-' + Date.now().toString(36).toUpperCase(),
+                    station: stationName(stationId),
+                    supplier: supplierName,
+                    invoice: invoiceNo,
+                    date: recDate,
+                    items: items,
+                    freight: freight,
+                    total: totalCost,
+                    paymentTerms: paymentTerms,
+                    receivedBy: state.user.name || state.user.username || 'User',
+                    company: await getCompany(state.user.companyId)
+                };
+                showOffloadVoucher(voucherData);
+            }
             renderStock();
         } catch (err) {
             toast('Error: ' + err.message, 'danger');
