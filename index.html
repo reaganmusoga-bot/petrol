@@ -1768,8 +1768,9 @@
             overflow: auto;
             background: var(--card-bg);
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-            max-height: min(70vh, 640px);
+            max-height: min(72vh, 680px);
             width: 100%;
+            -webkit-overflow-scrolling: touch;
         }
 
         /* ===== Make Sales page ===== */
@@ -4040,11 +4041,21 @@
         .make-sales-page .qb-pos-stage {
             flex: 1 1 auto;
             min-width: 0;
+            min-height: 0;
             width: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
         .make-sales-page .qb-pos-shell {
             width: 100%;
             max-width: none;
+            min-height: calc(100vh - 140px);
+            height: calc(100dvh - 130px);
+            max-height: calc(100dvh - 120px);
+        }
+        .make-sales-page .ms-layout {
+            overflow: hidden;
         }
         .page-content:has(.qb-pos-shell) {
             max-width: none !important;
@@ -4052,20 +4063,80 @@
             padding-right: 12px;
         }
         #qbHistoryView {
-            flex-direction: column;
+            display: flex !important;
+            flex-direction: column !important;
             width: 100%;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            height: 100%;
+            overflow: hidden;
+        }
+        #qbHistoryView .ms-hist-head,
+        #qbHistoryView .ms-filters {
+            flex: 0 0 auto;
+        }
+        #qbHistoryView .ms-filters {
+            padding: 10px 12px;
+            gap: 8px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
         }
         #qbHistoryView .sales-history-wrap {
-            flex: 1 1 auto;
-            max-height: none;
-            min-height: 320px;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            height: 100%;
+            overflow: auto !important;
+            -webkit-overflow-scrolling: touch;
             border-radius: 0;
             border-left: none;
             border-right: none;
+            border-bottom: none;
+            position: relative;
         }
         #qbHistoryView .sales-history-table {
-            min-width: 100%;
+            min-width: 1280px;
+            width: max-content;
+            max-width: none;
         }
+        #qbHistoryView .sales-history-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 4;
+            box-shadow: 0 1px 0 #ffc107;
+        }
+        #qbHistoryView .sales-history-table tbody td {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 220px;
+            padding: 10px 12px;
+        }
+        #qbHistoryView .sales-history-table .col-actions,
+        #qbHistoryView .sales-history-table .col-actions * {
+            white-space: nowrap;
+            overflow: visible;
+            text-overflow: clip;
+            max-width: none;
+        }
+        #qbHistoryView .sales-history-table .col-customer,
+        #qbHistoryView .sales-history-table .col-product {
+            max-width: 160px;
+        }
+        /* Slightly tighter column set for history in POS shell */
+        #qbHistoryView .sales-history-table .col-idx { width: 44px; }
+        #qbHistoryView .sales-history-table .col-date { width: 140px; }
+        #qbHistoryView .sales-history-table .col-station { width: 120px; }
+        #qbHistoryView .sales-history-table .col-cashier { width: 120px; }
+        #qbHistoryView .sales-history-table .col-product { width: 120px; }
+        #qbHistoryView .sales-history-table .col-qty { width: 90px; }
+        #qbHistoryView .sales-history-table .col-price { width: 110px; }
+        #qbHistoryView .sales-history-table .col-disc { width: 100px; }
+        #qbHistoryView .sales-history-table .col-amount { width: 120px; }
+        #qbHistoryView .sales-history-table .col-pay { width: 100px; }
+        #qbHistoryView .sales-history-table .col-customer { width: 130px; }
+        #qbHistoryView .sales-history-table .col-status { width: 100px; }
+        #qbHistoryView .sales-history-table .col-actions { width: 200px; }
 
         /* Dual save action bars (Sales + Receiving) */
         .pos-dual-actions {
