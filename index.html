@@ -3998,6 +3998,28 @@
             width: 100% !important;
             position: static !important;
         }
+        .make-sales-page .ms-form-body .form-label {
+            font-size: 0.62rem !important;
+            margin-bottom: 2px !important;
+        }
+        .make-sales-page .ms-form-body .form-control,
+        .make-sales-page .ms-form-body .form-select,
+        .make-sales-page .ms-form-body .form-control-sm,
+        .make-sales-page .ms-form-body .form-select-sm {
+            min-height: 32px !important;
+            height: 32px !important;
+            font-size: 0.82rem !important;
+            padding: 3px 8px !important;
+            border-radius: 6px !important;
+        }
+        .make-sales-page .ms-form-body .btn-sm {
+            padding: 4px 10px !important;
+            font-size: 0.8rem !important;
+        }
+        .make-sales-page .ms-form-body .ms-block {
+            margin-bottom: 6px !important;
+            padding-bottom: 6px !important;
+        }
         .make-sales-page .ms-form-body {
             display: flex;
             flex-direction: column;
@@ -7383,112 +7405,96 @@ async function renderSales() {
                         <i class="bi bi-cart-check" style="color:#f0c14b;"></i>
                         <h6 style="color:#fff;margin:0;">Make a Sale</h6>
                     </div>
-                    <div class="ms-form-body">
-                        <div class="ms-block">
-                            <div class="ms-block-title">Details</div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <label class="form-label">Station *</label>
-                                    <select id="saleStation" class="form-select" ${roleNorm(state.user.role) === 'cashier' ? 'disabled' : ''}>
+                    <div class="ms-form-body" style="padding:10px 12px 8px;">
+                        <div class="ms-block" style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #e8eef5;">
+                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                <div class="field" style="flex:1 1 120px;min-width:110px;">
+                                    <label class="form-label mb-1">Station *</label>
+                                    <select id="saleStation" class="form-select form-select-sm" ${roleNorm(state.user.role) === 'cashier' ? 'disabled' : ''}>
                                         <option value="" disabled selected>Select station</option>${stationOpts}
                                     </select>
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label">Cashier</label>
-                                    <select id="saleCashier" class="form-select">${cashierOpts}</select>
+                                <div class="field" style="flex:1 1 120px;min-width:110px;">
+                                    <label class="form-label mb-1">Cashier</label>
+                                    <select id="saleCashier" class="form-select form-select-sm">${cashierOpts}</select>
                                 </div>
-                            </div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <label class="form-label">Date</label>
-                                    <input type="date" id="saleDate" class="form-control" value="${todayISO}">
+                                <div class="field" style="flex:0 1 130px;min-width:120px;">
+                                    <label class="form-label mb-1">Date</label>
+                                    <input type="date" id="saleDate" class="form-control form-control-sm" value="${todayISO}">
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label">Payment</label>
-                                    <select id="salePayment" class="form-select">
+                                <div class="field" style="flex:1 1 140px;min-width:130px;">
+                                    <label class="form-label mb-1">Customer</label>
+                                    <select id="saleCustomerSelect" class="form-select form-select-sm">
+                                        <option value="walk-in">Walk-in</option>
+                                        ${customerOpts}
+                                        <option value="custom">Custom…</option>
+                                    </select>
+                                </div>
+                                <div class="field" style="flex:0 1 130px;min-width:120px;">
+                                    <label class="form-label mb-1">Payment</label>
+                                    <select id="salePayment" class="form-select form-select-sm">
                                         <option value="cash">Cash</option>
                                         <option value="mobile_money">Mobile money</option>
                                         <option value="card">Card</option>
                                         <option value="credit">Credit</option>
                                     </select>
                                 </div>
-                            </div>
-                            <div class="mb-2">
-                                <label class="form-label">Customer</label>
-                                <div class="row g-1 align-items-center">
-                                    <div class="col-8">
-                                        <select id="saleCustomerSelect" class="form-select">
-                                            <option value="walk-in">Walk-in</option>
-                                            ${customerOpts}
-                                            <option value="custom">Custom…</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-4">
-                                        <span class="badge bg-info" id="customerBalanceDisplay" style="display:none;">Balance: 0</span>
-                                    </div>
+                                <div class="field" style="flex:0 1 110px;min-width:100px;">
+                                    <label class="form-label mb-1">Currency</label>
+                                    <select id="saleCurrency" class="form-select form-select-sm">
+                                        <option value="UGX">UGX</option>
+                                        <option value="USD">USD</option>
+                                        <option value="KES">KES</option>
+                                        <option value="TZS">TZS</option>
+                                    </select>
                                 </div>
-                                <input type="text" id="saleCustomerName" class="form-control mt-1" placeholder="Custom customer name" style="display:none;">
-                                <div class="mt-2">
-                                    <label class="form-label">Vehicle number plate</label>
-                                    <input type="text" id="saleVehiclePlate" class="form-control" placeholder="e.g. UBB 123A" autocomplete="off" style="text-transform:uppercase;">
-                                    <div class="form-text">Optional — plate of the vehicle taking fuel</div>
+                                <div class="field" style="flex:0 1 120px;min-width:110px;">
+                                    <label class="form-label mb-1">Vehicle plate</label>
+                                    <input type="text" id="saleVehiclePlate" class="form-control form-control-sm" placeholder="UBB 123A" autocomplete="off" style="text-transform:uppercase;">
                                 </div>
+                                <span class="badge bg-info align-self-end mb-1" id="customerBalanceDisplay" style="display:none;">Balance: 0</span>
                             </div>
-                            <div>
-                                <label class="form-label">Currency</label>
-                                <select id="saleCurrency" class="form-select">
-                                    <option value="UGX">UGX — Uganda Shilling</option>
-                                    <option value="USD">USD — US Dollar</option>
-                                    <option value="KES">KES — Kenya Shilling</option>
-                                    <option value="TZS">TZS — Tanzania Shilling</option>
-                                </select>
+                            <input type="text" id="saleCustomerName" class="form-control form-control-sm mt-1" placeholder="Custom customer name" style="display:none;max-width:280px;">
+                            <div class="mt-1" id="mmRefWrap" style="display:none;max-width:280px;">
+                                <label class="form-label mb-1">Mobile money reference</label>
+                                <input type="text" id="saleMmRef" class="form-control form-control-sm" placeholder="Receipt / reference number">
                             </div>
                         </div>
 
-                        <div class="ms-block">
-                            <div class="ms-block-title">Line items</div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-4">
-                                    <label class="form-label">Barcode</label>
-                                    <input type="text" id="saleBarcode" class="form-control" placeholder="Scan">
+                        <div class="ms-block" style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #e8eef5;">
+                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                <div class="field" style="flex:0 1 120px;min-width:100px;">
+                                    <label class="form-label mb-1">Barcode</label>
+                                    <input type="text" id="saleBarcode" class="form-control form-control-sm" placeholder="Scan">
                                 </div>
-                                <div class="col-3">
-                                    <label class="form-label">Product *</label>
-                                    <select id="saleProduct" class="form-select">
+                                <div class="field" style="flex:1 1 130px;min-width:120px;">
+                                    <label class="form-label mb-1">Product *</label>
+                                    <select id="saleProduct" class="form-select form-select-sm">
                                         <option value="">Select</option>${productOpts}
                                     </select>
                                 </div>
-                                <div class="col-3">
-                                    <label class="form-label">Qty (L) *</label>
-                                    <input type="number" id="saleQty" class="form-control" step="0.01" min="0.01" placeholder="0">
+                                <div class="field" style="flex:0 1 100px;min-width:90px;">
+                                    <label class="form-label mb-1">Qty (L) *</label>
+                                    <input type="number" id="saleQty" class="form-control form-control-sm" step="0.01" min="0.01" placeholder="0">
                                 </div>
-                                <div class="col-2">
-                                    <label class="form-label">Price</label>
-                                    <input type="number" id="salePrice" class="form-control bg-light" step="1" readonly>
+                                <div class="field" style="flex:0 1 110px;min-width:100px;">
+                                    <label class="form-label mb-1">Price</label>
+                                    <input type="number" id="salePrice" class="form-control form-control-sm bg-light" step="1" readonly>
                                 </div>
-                            </div>
-                            <div class="ms-btn-row mb-2">
-                                <button type="button" class="btn btn-outline-secondary" id="barcodeLookupBtn"><i class="bi bi-upc-scan"></i> Lookup</button>
-                                <button type="button" class="btn btn-outline-primary" id="addToCartBtn"><i class="bi bi-plus-lg"></i> Add to cart</button>
-                            </div>
-                            <div class="mb-2">
-                                <label class="form-label">Discount</label>
-                                <div class="row g-2">
-                                    <div class="col-5">
-                                        <select id="saleDiscType" class="form-select">
-                                            <option value="none">None</option>
-                                            <option value="fixed">Fixed amount</option>
-                                            <option value="percent">Percent (%)</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-7">
-                                        <input type="number" id="saleDiscValue" class="form-control" min="0" step="1" placeholder="0" disabled>
-                                    </div>
+                                <div class="field" style="flex:0 1 110px;min-width:100px;">
+                                    <label class="form-label mb-1">Discount</label>
+                                    <select id="saleDiscType" class="form-select form-select-sm">
+                                        <option value="none">None</option>
+                                        <option value="fixed">Fixed</option>
+                                        <option value="percent">%</option>
+                                    </select>
                                 </div>
-                            </div>
-                            <div class="mb-0" id="mmRefWrap" style="display:none;">
-                                <label class="form-label">Mobile money reference</label>
-                                <input type="text" id="saleMmRef" class="form-control" placeholder="Receipt / reference number">
+                                <div class="field" style="flex:0 1 90px;min-width:80px;">
+                                    <label class="form-label mb-1">Disc. value</label>
+                                    <input type="number" id="saleDiscValue" class="form-control form-control-sm" min="0" step="1" placeholder="0" disabled>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="barcodeLookupBtn" style="min-height:31px;"><i class="bi bi-upc-scan"></i></button>
+                                <button type="button" class="btn btn-sm btn-primary" id="addToCartBtn" style="min-height:31px;"><i class="bi bi-plus-lg"></i> Add</button>
                             </div>
                         </div>
 
