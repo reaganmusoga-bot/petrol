@@ -14666,7 +14666,7 @@ async function renderCustomers() {
                 <div class="fin-title-row">
                     <div>
                         <h4><i class="bi bi-people"></i> Customers</h4>
-                        <div class="fin-sub">Credit accounts · statements · payments</div>
+                        <div class="fin-sub">Outstanding credit only · statements · payments</div>
                     </div>
                     <button type="button" class="btn btn-sm btn-light" id="custExportBtn" style="border-radius:999px;font-weight:600;font-size:0.75rem;">
                         <i class="bi bi-file-earmark-excel"></i> Excel
@@ -14743,8 +14743,8 @@ async function renderCustomers() {
                 <div class="col-lg-8">
                     <div class="fin-ledger-card">
                         <div class="intl-section-head">
-                            <h6><i class="bi bi-person-lines-fill"></i> Customer ledger</h6>
-                            <span class="meta" id="custMetaCount">${customers.length}</span>
+                            <h6><i class="bi bi-person-lines-fill"></i> Open balances</h6>
+                            <span class="meta" id="custMetaCount">${withBalance}</span>
                         </div>
                         <div class="fin-filter-bar">
                             <input type="search" class="form-control fin-q" id="custSearch" placeholder="Search name or phone…">
@@ -14765,15 +14765,21 @@ async function renderCustomers() {
     if (customers.length === 0) {
         html += '<tr><td colspan="5"><div class="intl-empty"><i class="bi bi-people"></i>No customers yet</div></td></tr>';
     } else {
-        customers.forEach((c, idx) => {
-            const balance = Number(c.current_balance != null ? c.current_balance : (c.opening_balance || 0));
-            const station = c.station_id ? stationName(c.station_id) : 'All stations';
-            const canDelete = balance <= 0;
-            const balCls = balance > 0 ? 'amt-out' : (balance < 0 ? 'amt-in' : '');
-            const initials = String(c.name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
-            const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-            const search = (String(c.name || '') + ' ' + String(c.phone || '')).toLowerCase();
-            html += `<tr style="background:${rowBg};" data-search="${esc(search)}">
+        const openCustomers = customers.filter(c => {
+            const bal = Number(c.current_balance != null ? c.current_balance : (c.opening_balance || 0));
+            return bal > 0;
+        });
+        if (!openCustomers.length) {
+            html += '<tr><td colspan="5"><div class="intl-empty"><i class="bi bi-check2-circle"></i>No outstanding balances</div></td></tr>';
+        } else {
+            openCustomers.forEach((c, idx) => {
+                const balance = Number(c.current_balance != null ? c.current_balance : (c.opening_balance || 0));
+                const station = c.station_id ? stationName(c.station_id) : 'All stations';
+                const balCls = 'amt-out';
+                const initials = String(c.name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+                const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                const search = (String(c.name || '') + ' ' + String(c.phone || '')).toLowerCase();
+                html += `<tr style="background:${rowBg};" data-search="${esc(search)}">
                 <td>
                     <div class="d-flex align-items-center gap-2">
                         <span class="intl-avatar" style="width:32px;height:32px;font-size:0.7rem;border-radius:10px;">${esc(initials)}</span>
@@ -14788,12 +14794,10 @@ async function renderCustomers() {
                     <button class="btn btn-sm btn-outline-secondary purchase-history-btn py-0 px-1" data-id="${esc(c.id)}" data-name="${esc(c.name)}" title="History"><i class="bi bi-bag-check"></i></button>
                     <button class="btn btn-sm btn-outline-info statement-btn py-0 px-1" data-id="${esc(c.id)}" data-name="${esc(c.name)}" title="Statement"><i class="bi bi-receipt"></i></button>
                     <button class="btn btn-sm btn-success receive-payment-btn py-0 px-1" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-balance="${balance}" data-station="${esc(c.station_id || '')}" title="Receive payment"><i class="bi bi-cash"></i></button>
-                    ${canDelete
-                        ? `<button class="btn btn-sm btn-outline-danger delete-cust-btn py-0 px-1" data-id="${esc(c.id)}" title="Delete"><i class="bi bi-trash"></i></button>`
-                        : `<button class="btn btn-sm btn-outline-secondary py-0 px-1" disabled title="Has balance"><i class="bi bi-lock"></i></button>`}
                 </td>
             </tr>`;
-        });
+            });
+        }
     }
 
     html += `
@@ -14801,7 +14805,7 @@ async function renderCustomers() {
                             </table>
                         </div>
                         <div class="fin-ledger-foot">
-                            <span>Showing <strong id="custFootCount">${customers.length}</strong></span>
+                            <span>Open <strong id="custFootCount">${withBalance}</strong></span>
                             <span>Receivable <strong>${formatMoney(totalReceivable)}</strong></span>
                         </div>
                     </div>
@@ -15366,25 +15370,25 @@ async function renderReports() {
 
     const reportGroups = [
         {
-            label: 'Daily operations',
+            label: 'Operations',
             items: [
-                { value: 'end_of_day', label: 'End of day summary' },
-                { value: 'sales_summary', label: 'Sales summary' },
+                { value: 'end_of_day', label: 'End of day' },
+                { value: 'sales_summary', label: 'Sales' },
                 { value: 'cashier_performance', label: 'Cashier performance' }
             ]
         },
         {
-            label: 'Performance',
+            label: 'P&L',
             items: [
-                { value: 'profit_loss', label: 'Profit & loss (operational)' },
-                { value: 'expense_summary', label: 'Expense summary' }
+                { value: 'profit_loss', label: 'Profit & loss' },
+                { value: 'expense_summary', label: 'Expenses' }
             ]
         },
         {
-            label: 'Credit & debt',
+            label: 'AR / AP',
             items: [
-                { value: 'ar_aging', label: 'AR aging (customer credit)' },
-                { value: 'ap_aging', label: 'AP aging (supplier debt)' },
+                { value: 'ar_aging', label: 'AR aging' },
+                { value: 'ap_aging', label: 'AP aging' },
                 { value: 'customer_balances', label: 'Customer balances' },
                 { value: 'supplier_balances', label: 'Supplier balances' },
                 { value: 'customer_statement', label: 'Customer statement' },
@@ -15392,11 +15396,11 @@ async function renderReports() {
             ]
         },
         {
-            label: 'Stock & cash',
+            label: 'Stock / cash',
             items: [
-                { value: 'inventory_snapshot', label: 'Inventory snapshot' },
-                { value: 'purchase_report', label: 'Purchase report (offloads)' },
-                { value: 'bank_reconciliation', label: 'Bank & cash position' }
+                { value: 'inventory_snapshot', label: 'Inventory' },
+                { value: 'purchase_report', label: 'Purchases (offloads)' },
+                { value: 'bank_reconciliation', label: 'Bank & cash' }
             ]
         }
     ];
@@ -15413,14 +15417,13 @@ async function renderReports() {
                 <div class="fin-title-row">
                     <div>
                         <h4><i class="bi bi-bar-chart-line"></i> Reports</h4>
-                        <div class="fin-sub">Grouped by job · same P&amp;L engine as Dashboard &amp; Financials</div>
+                        <div class="fin-sub">Date range · station · product filters</div>
                     </div>
-                    <span class="fin-period-chip"><i class="bi bi-diagram-3"></i> Operational management reports</span>
                 </div>
             </div>
 
             <div class="fin-action-card mb-3">
-                <h6 class="mb-3"><i class="bi bi-sliders text-primary"></i> Filters</h6>
+                <h6 class="mb-3"><i class="bi bi-sliders"></i> Parameters</h6>
                 <div class="intl-form">
                     <div class="row g-3 align-items-end">
                         <div class="col-md-3">
@@ -15447,7 +15450,7 @@ async function renderReports() {
                             </select>
                         </div>
                         <div class="col-md-1 d-grid">
-                            <button class="btn btn-intl btn-intl-primary" id="rptGenerate" style="min-height:40px;padding:8px;" title="Generate"><i class="bi bi-play-fill"></i></button>
+                            <button class="btn btn-intl btn-intl-primary" id="rptGenerate" style="min-height:40px;padding:8px 14px;font-weight:700;" title="Run report">Run</button>
                         </div>
                     </div>
                     <div class="row g-2 mt-1" id="entitySelector" style="display:none;">
@@ -15455,9 +15458,6 @@ async function renderReports() {
                             <label class="form-label" for="rptEntity">Customer / supplier</label>
                             <select id="rptEntity" class="form-select"></select>
                         </div>
-                    </div>
-                    <div class="fin-note mt-3" id="rptHelp">
-                        <i class="bi bi-info-circle"></i> <span id="rptHelpText">Select a report and date range, then Generate.</span>
                     </div>
                     <div class="d-flex flex-wrap gap-2 mt-3">
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="rptReset" style="border-radius:8px;"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
@@ -15467,7 +15467,7 @@ async function renderReports() {
                 </div>
             </div>
             <div class="fin-ledger-card">
-                <div id="rptResult" class="intl-empty"><i class="bi bi-bar-chart"></i>Select a report type and click Generate.</div>
+                <div id="rptResult" class="intl-empty"><i class="bi bi-table"></i>No output — set parameters and click Run.</div>
             </div>
         </div>`;
 
@@ -15476,20 +15476,20 @@ async function renderReports() {
     let lastReport = { html: '', headers: [], rows: [], filename: 'report' };
 
     const HELP = {
-        end_of_day: 'Single-day ops snapshot. Uses the From date as the day.',
-        profit_loss: 'Operational P&L for the full date range. Revenue − COGS − expenses − stock losses − payroll (salaries & advances). Credit sales count; collections do not double-count.',
-        sales_summary: 'Line-level sales in range (excludes reversed).',
-        expense_summary: 'Expenses posted in Financials for the range.',
-        ar_aging: 'Customer balances owed to you (point-in-time; dates optional).',
-        ap_aging: 'Supplier balances you owe (point-in-time).',
-        customer_balances: 'All customer balances.',
-        supplier_balances: 'All supplier balances.',
-        customer_statement: 'Pick a customer. Movement history in range when dates set.',
-        supplier_statement: 'Pick a supplier. Movement history in range when dates set.',
-        inventory_snapshot: 'Current stock levels (not historical). Station filter applies.',
-        purchase_report: 'Goods received: date, supplier, invoice, qty (L) & cost per product, station, received by. Use Product filter to focus on one fuel type.',
-        cashier_performance: 'Sales by cashier in the date range.',
-        bank_reconciliation: 'Account balances and recent deposits / movements.'
+        end_of_day: 'Day = From date.',
+        profit_loss: 'Revenue − COGS − expenses − losses − payroll.',
+        sales_summary: 'Posted sales in range.',
+        expense_summary: 'Posted expenses in range.',
+        ar_aging: 'Open customer balances only.',
+        ap_aging: 'Open supplier balances only.',
+        customer_balances: 'Open customer balances only.',
+        supplier_balances: 'Open supplier balances only.',
+        customer_statement: 'Requires customer.',
+        supplier_statement: 'Requires supplier.',
+        inventory_snapshot: 'Live stock levels.',
+        purchase_report: 'Goods received in range.',
+        cashier_performance: 'Sales by cashier.',
+        bank_reconciliation: 'Live account balances + movements.'
     };
 
     function getFilters() {
@@ -15606,7 +15606,7 @@ async function renderReports() {
             const margin = d.revenue > 0 ? (profit / d.revenue * 100) : 0;
             return [p, formatMoney(d.revenue), formatMoney(d.cogs), formatMoney(profit), margin.toFixed(1) + '%'];
         });
-        let summaryHtml = periodBanner('Profit & loss · operational', f,
+        let summaryHtml = periodBanner('P&L', f,
             'Net profit = (Revenue − COGS) − Expenses − Stock losses − Payroll. Credit sales included; customer collections are not revenue.');
         summaryHtml += reportKpiRow([
             { label: 'Revenue', value: formatMoney(pnl.totalRevenue), tone: 'in' },
@@ -15711,42 +15711,44 @@ async function renderReports() {
                 formatMoney(e.amount)
             ]);
         });
-        let body = periodBanner('Expense summary', f, 'From Financials → Expenses.') + generateTable(
+        let body = periodBanner('Expense summary', f, '') + generateTable(
             ['Date', 'Station', 'Category', 'Description', 'Amount'], rows);
         return { html: body, headers: ['Date', 'Station', 'Category', 'Description', 'Amount'], rows, filename: 'ExpenseSummary' };
     }
 
     function generateARAging(f) {
-        const rows = customers.map(c => {
+        const rows = [];
+        customers.forEach(c => {
             const bal = Number(c.current_balance) || 0;
-            return [
+            if (bal <= 0) return; // skip settled / credit-only
+            rows.push([
                 esc(c.name),
                 esc(c.phone || '—'),
                 esc(c.station_id ? stationName(c.station_id) : 'All stations'),
                 formatMoney(c.opening_balance || 0),
-                formatMoney(bal),
-                bal > 0 ? 'Owes company' : (bal < 0 ? 'Credit' : 'Settled')
-            ];
+                formatMoney(bal)
+            ]);
         });
-        const body = periodBanner('AR aging / customer credit', f, 'Point-in-time balances (not reconstructed by date).') +
-            generateTable(['Customer', 'Phone', 'Station', 'Opening', 'Current', 'Status'], rows);
-        return { html: body, headers: ['Customer', 'Phone', 'Station', 'Opening', 'Current', 'Status'], rows, filename: 'AR_Aging' };
+        const body = periodBanner('AR aging', f, '') +
+            generateTable(['Customer', 'Phone', 'Station', 'Opening', 'Current'], rows);
+        return { html: body, headers: ['Customer', 'Phone', 'Station', 'Opening', 'Current'], rows, filename: 'AR_Aging' };
     }
 
     function generateAPAging(f) {
-        const rows = suppliers.map(s => {
+        const rows = [];
+        suppliers.forEach(s => {
             const bal = Number(s.current_balance) || 0;
-            return [
+            if (bal <= 0) return; // skip settled / prepaid-only
+            rows.push([
                 esc(s.name),
                 esc(s.phone || '—'),
                 formatMoney(s.opening_balance || 0),
-                formatMoney(bal),
-                bal > 0 ? 'Company owes' : (bal < 0 ? 'Prepaid' : 'Settled')
-            ];
+                formatMoney(bal)
+            ]);
         });
-        const body = periodBanner('AP aging / supplier debt', f, 'Point-in-time balances.') +
-            generateTable(['Supplier', 'Phone', 'Opening', 'Current', 'Status'], rows);
-        return { html: body, headers: ['Supplier', 'Phone', 'Opening', 'Current', 'Status'], rows, filename: 'AP_Aging' };
+        const body = periodBanner('AP aging', f, '') +
+            generateTable(['Supplier', 'Phone', 'Opening', 'Current'], rows);
+        return { html: body, headers: ['Supplier', 'Phone', 'Opening', 'Current'], rows, filename: 'AP_Aging' };
     }
 
     function generateCustomerBalances(f) { return generateARAging(f); }
@@ -15860,7 +15862,7 @@ async function renderReports() {
                 formatMoney(qty * cost)
             ];
         });
-        const body = periodBanner('Inventory snapshot', f, 'Current levels (not historical by date).') +
+        const body = periodBanner('Inventory snapshot', f, '') +
             generateTable(['Station', 'Product', 'Qty (L)', 'Cost/L', 'Sell/L', 'Stock value'], rows);
         return { html: body, headers: ['Station', 'Product', 'Qty (L)', 'Cost/L', 'Sell/L', 'Stock value'], rows, filename: 'InventorySnapshot' };
     }
@@ -15906,7 +15908,7 @@ async function renderReports() {
                 formatMoney(b.amount)
             ]);
         });
-        let body = periodBanner('Bank & cash position', f, 'Balances are live. Movement list uses the date range.') +
+        let body = periodBanner('Bank & cash position', f, '') +
             generateTable(['Account', 'Type', 'Station', 'Balance'], accRows, 'Accounts') +
             '<div class="mt-3"></div>' +
             generateTable(['Date', 'Station', 'Note', 'Amount'], depRows, 'Deposits / transfers in range');
@@ -16130,7 +16132,7 @@ async function renderReports() {
     function syncUiForType() {
         const type = document.getElementById('rptType').value;
         const help = document.getElementById('rptHelpText');
-        if (help) help.textContent = HELP[type] || 'Select filters and Generate.';
+        if (help) help.textContent = HELP[type] || '';
         const entityWrap = document.getElementById('entitySelector');
         const entitySel = document.getElementById('rptEntity');
         const needsEntity = type === 'customer_statement' || type === 'supplier_statement';
@@ -16165,7 +16167,7 @@ async function renderReports() {
         runReport();
     };
     document.getElementById('rptExportExcel').onclick = function() {
-        if (!lastReport.rows || !lastReport.rows.length) { toast('Generate a report with rows first', 'warning'); return; }
+        if (!lastReport.rows || !lastReport.rows.length) { toast('Run a report with rows first', 'warning'); return; }
         // Rows may contain pre-escaped HTML (e.g. esc()'d text). Strip HTML for Excel/CSV.
         const cleanRows = lastReport.rows.map(row =>
             row.map(cell => {
@@ -16184,8 +16186,8 @@ async function renderReports() {
     };
     document.getElementById('rptPrint').onclick = function() {
         const content = document.getElementById('rptResult');
-        if (!content || content.textContent.indexOf('Select a report') >= 0) {
-            toast('Generate a report first', 'warning');
+        if (!content || content.textContent.indexOf('No output') >= 0 || content.textContent.indexOf('Select a report') >= 0) {
+            toast('Run a report first', 'warning');
             return;
         }
         const sel = document.querySelector('#rptType option:checked');
