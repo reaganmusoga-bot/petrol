@@ -4070,25 +4070,27 @@
         /* Dual save action bars (Sales + Receiving) */
         .pos-dual-actions {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
-            margin-top: 12px;
+            margin-top: 10px;
             align-items: stretch;
         }
         .pos-dual-actions .pos-btn {
-            flex: 1 1 160px;
-            min-height: 48px;
-            border-radius: 12px;
-            font-weight: 750;
-            font-size: 0.92rem;
+            flex: 1 1 140px;
+            min-height: 38px;
+            height: 38px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.84rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 6px;
             border: none;
             cursor: pointer;
             transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
             letter-spacing: 0.01em;
+            padding: 0 12px;
         }
         .pos-dual-actions .pos-btn:hover:not(:disabled) {
             transform: translateY(-1px);
@@ -4126,9 +4128,17 @@
         }
         .qb-pos-footer .pos-dual-actions {
             margin-top: 0;
-            padding: 12px 14px 14px;
+            padding: 8px 12px 10px;
             background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
             border-top: 1px solid #e2e8f0;
+        }
+        /* Match receiving form action density */
+        .fin-action-card .pos-dual-actions {
+            margin-top: 8px;
+        }
+        .fin-action-card .pos-dual-actions .pos-btn {
+            min-height: 38px;
+            height: 38px;
         }
         .recv-totals-bar {
             background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
@@ -10888,37 +10898,30 @@ async function renderStock() {
                     <form id="stockForm" class="intl-form">
                         <div class="form-section">
                             <div class="form-section-title">Delivery</div>
-                            <div class="form-row-2">
-                                <div class="form-field">
-                                    <label class="form-label" for="recStation">Station *</label>
-                                    <select id="recStation" class="form-select" required>${stationOptions}</select>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6 col-md-3">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recStation">Station *</label>
+                                        <select id="recStation" class="form-select" required>${stationOptions}</select>
+                                    </div>
                                 </div>
-                                <div class="form-field">
-                                    <label class="form-label" for="recSupplier">Supplier</label>
-                                    <select id="recSupplier" class="form-select">${supplierOpts}</select>
+                                <div class="col-6 col-md-3">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recSupplier">Supplier</label>
+                                        <select id="recSupplier" class="form-select">${supplierOpts}</select>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="form-row-2">
-                                <div class="form-field">
-                                    <label class="form-label" for="recInvoice">Invoice / delivery # *</label>
-                                    <input type="text" id="recInvoice" class="form-control" placeholder="e.g. DN-2026-0042" required>
+                                <div class="col-6 col-md-3">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recInvoice">Invoice / delivery # *</label>
+                                        <input type="text" id="recInvoice" class="form-control" placeholder="e.g. DN-2026-0042" required>
+                                    </div>
                                 </div>
-                                <div class="form-field">
-                                    <label class="form-label" for="recDate">Date</label>
-                                    <input type="date" id="recDate" class="form-control" value="${todayISO}">
-                                </div>
-                            </div>
-                            <div class="form-row-2">
-                                <div class="form-field">
-                                    <label class="form-label" for="recPaymentTerms">Payment terms</label>
-                                    <select id="recPaymentTerms" class="form-select">
-                                        <option value="cash">Cash (paid from station Cash Till)</option>
-                                        <option value="credit">Credit (on account)</option>
-                                    </select>
-                                </div>
-                                <div class="form-field">
-                                    <label class="form-label" for="recFreight">Freight / other cost</label>
-                                    <input type="number" id="recFreight" class="form-control" step="1" min="0" placeholder="0" value="0">
+                                <div class="col-6 col-md-3">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recDate">Date</label>
+                                        <input type="date" id="recDate" class="form-control" value="${todayISO}">
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -10945,6 +10948,23 @@ async function renderStock() {
                         </div>
 
                         <div class="form-section" style="border-bottom:none;">
+                            <div class="row g-2 align-items-end mb-3">
+                                <div class="col-md-6">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recPaymentTerms">Payment terms</label>
+                                        <select id="recPaymentTerms" class="form-select">
+                                            <option value="cash">Cash (paid from station Cash Till)</option>
+                                            <option value="credit">Credit (on account)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-field mb-0">
+                                        <label class="form-label" for="recFreight">Freight / other cost</label>
+                                        <input type="number" id="recFreight" class="form-control" step="1" min="0" placeholder="0" value="0">
+                                    </div>
+                                </div>
+                            </div>
                             <div class="recv-totals-bar">
                                 <div class="rt-row">
                                     <div class="rt-cell">
@@ -15536,15 +15556,25 @@ async function renderReports() {
         return h;
     }
 
-    function periodBanner(title, f, extraNote) {
+    function periodBanner(title, f, extraNote, totalAmount, totalLabel) {
         const period = formatPnLPeriodLabel(f.from, f.to);
         const st = f.stationId ? stationName(f.stationId) : 'All stations';
         const prod = f.product || 'All products';
-        return `<div class="mb-3" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;border-radius:14px;padding:16px 18px;">
-            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.8;font-weight:700;">${esc(title)}</div>
-            <div style="font-size:1.15rem;font-weight:800;margin-top:4px;">Period: ${esc(period)}</div>
-            <div style="font-size:0.85rem;opacity:0.85;margin-top:6px;">Station: ${esc(st)} · Product: ${esc(prod)}</div>
-            ${extraNote ? `<div style="font-size:0.78rem;opacity:0.75;margin-top:8px;">${extraNote}</div>` : ''}
+        const hasTotal = totalAmount != null && totalAmount !== '';
+        const tLabel = totalLabel || 'Total amount';
+        return `<div class="mb-3" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;border-radius:14px;padding:14px 18px;">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div style="min-width:0;flex:1;">
+                    <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.8;font-weight:700;">${esc(title)}</div>
+                    <div style="font-size:1.05rem;font-weight:800;margin-top:4px;">${esc(period)}</div>
+                    <div style="font-size:0.82rem;opacity:0.85;margin-top:4px;">${esc(st)}${f.product ? ' · ' + esc(prod) : ''}</div>
+                    ${extraNote ? `<div style="font-size:0.75rem;opacity:0.7;margin-top:6px;">${extraNote}</div>` : ''}
+                </div>
+                ${hasTotal ? `<div style="text-align:right;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:10px 16px;min-width:140px;">
+                    <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.75;font-weight:700;">${esc(tLabel)}</div>
+                    <div style="font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;color:#f0c14b;margin-top:2px;line-height:1.2;">${typeof totalAmount === 'number' ? formatMoney(totalAmount) : totalAmount}</div>
+                </div>` : ''}
+            </div>
         </div>`;
     }
 
@@ -15575,8 +15605,7 @@ async function renderReports() {
             return [p, d.qty.toFixed(2), formatMoney(d.revenue), formatMoney(d.cogs), formatMoney(profit)];
         });
 
-        let summaryHtml = periodBanner('End of day summary', f,
-            'Single calendar day. Payroll is included in Net Profit when salary/advance dates fall on this day.');
+        let summaryHtml = periodBanner('End of day', f, '', pnl.totalRevenue, 'Total sales');
         summaryHtml += reportKpiRow([
             { label: 'Revenue', value: formatMoney(pnl.totalRevenue), tone: 'in' },
             { label: 'Gross profit', value: formatMoney(pnl.grossProfit), tone: pnl.grossProfit >= 0 ? 'in' : 'out' },
@@ -15606,8 +15635,7 @@ async function renderReports() {
             const margin = d.revenue > 0 ? (profit / d.revenue * 100) : 0;
             return [p, formatMoney(d.revenue), formatMoney(d.cogs), formatMoney(profit), margin.toFixed(1) + '%'];
         });
-        let summaryHtml = periodBanner('P&L', f,
-            'Net profit = (Revenue − COGS) − Expenses − Stock losses − Payroll. Credit sales included; customer collections are not revenue.');
+        let summaryHtml = periodBanner('P&L', f, '', pnl.netProfit, 'Net profit');
         summaryHtml += reportKpiRow([
             { label: 'Revenue', value: formatMoney(pnl.totalRevenue), tone: 'in' },
             { label: 'COGS', value: formatMoney(pnl.totalCOGS), tone: 'out' },
@@ -15685,8 +15713,7 @@ async function renderReports() {
             ]);
         }
         const headers = ['Station', 'Cashier', 'Product', 'Qty (L)', 'Sales', 'Cost', 'Profit', 'Payment / Credit', 'Date'];
-        let body = periodBanner('Sales summary', f,
-            'Includes selling amount, cost of sales, profit, and credit sales. Totals appear in the last row.');
+        let body = periodBanner('Sales summary', f, '', totalSales, 'Total sales');
         body += reportKpiRow([
             { label: 'Total sales', value: formatMoney(totalSales), tone: 'in' },
             { label: 'Total cost', value: formatMoney(totalCost), tone: 'out' },
@@ -15699,28 +15726,33 @@ async function renderReports() {
 
     function generateExpenseSummary(f) {
         const rows = [];
+        let totalAmt = 0;
         expenses.forEach(e => {
             if (e.status === 'reversed' || e.reversed === true) return;
             if (f.stationId && String(e.station_id) !== String(f.stationId)) return;
             if (!dateInBusinessRange(recordBusinessDate(e), f.from, f.to)) return;
+            const amt = Number(e.amount) || 0;
+            totalAmt += amt;
             rows.push([
                 formatDate(recordBusinessDate(e)),
                 esc(stationName(e.station_id)),
                 esc(e.category || '—'),
                 esc(e.description || e.note || '—'),
-                formatMoney(e.amount)
+                formatMoney(amt)
             ]);
         });
-        let body = periodBanner('Expense summary', f, '') + generateTable(
+        let body = periodBanner('Expense summary', f, '', totalAmt, 'Total expenses') + generateTable(
             ['Date', 'Station', 'Category', 'Description', 'Amount'], rows);
         return { html: body, headers: ['Date', 'Station', 'Category', 'Description', 'Amount'], rows, filename: 'ExpenseSummary' };
     }
 
     function generateARAging(f) {
         const rows = [];
+        let totalBal = 0;
         customers.forEach(c => {
             const bal = Number(c.current_balance) || 0;
             if (bal <= 0) return; // skip settled / credit-only
+            totalBal += bal;
             rows.push([
                 esc(c.name),
                 esc(c.phone || '—'),
@@ -15729,16 +15761,18 @@ async function renderReports() {
                 formatMoney(bal)
             ]);
         });
-        const body = periodBanner('AR aging', f, '') +
+        const body = periodBanner('AR aging', f, '', totalBal, 'Total receivable') +
             generateTable(['Customer', 'Phone', 'Station', 'Opening', 'Current'], rows);
         return { html: body, headers: ['Customer', 'Phone', 'Station', 'Opening', 'Current'], rows, filename: 'AR_Aging' };
     }
 
     function generateAPAging(f) {
         const rows = [];
+        let totalBal = 0;
         suppliers.forEach(s => {
             const bal = Number(s.current_balance) || 0;
             if (bal <= 0) return; // skip settled / prepaid-only
+            totalBal += bal;
             rows.push([
                 esc(s.name),
                 esc(s.phone || '—'),
@@ -15746,7 +15780,7 @@ async function renderReports() {
                 formatMoney(bal)
             ]);
         });
-        const body = periodBanner('AP aging', f, '') +
+        const body = periodBanner('AP aging', f, '', totalBal, 'Total payable') +
             generateTable(['Supplier', 'Phone', 'Opening', 'Current'], rows);
         return { html: body, headers: ['Supplier', 'Phone', 'Opening', 'Current'], rows, filename: 'AP_Aging' };
     }
@@ -15796,7 +15830,8 @@ async function renderReports() {
         });
 
         let body = periodBanner('Customer statement · ' + (customer.name || ''), f,
-            'Opening ' + formatMoney(customer.opening_balance || 0) + ' · Current ' + formatMoney(customer.current_balance || 0));
+            'Opening ' + formatMoney(customer.opening_balance || 0),
+            Number(customer.current_balance) || 0, 'Current balance');
         body += generateTable(['Date', 'Type', 'Description', 'Amount', 'Balance'], rows);
         return { html: body, headers: ['Date', 'Type', 'Description', 'Amount', 'Balance'], rows, filename: 'CustomerStatement' };
     }
@@ -15842,17 +15877,20 @@ async function renderReports() {
         });
 
         let body = periodBanner('Supplier statement · ' + (supplier.name || ''), f,
-            'Opening ' + formatMoney(supplier.opening_balance || 0) + ' · Current ' + formatMoney(supplier.current_balance || 0));
+            'Opening ' + formatMoney(supplier.opening_balance || 0),
+            Number(supplier.current_balance) || 0, 'Current balance');
         body += generateTable(['Date', 'Type', 'Description', 'Amount', 'Balance'], rows);
         return { html: body, headers: ['Date', 'Type', 'Description', 'Amount', 'Balance'], rows, filename: 'SupplierStatement' };
     }
 
     function generateInventorySnapshot(f) {
         const data = inv.filter(i => !f.stationId || String(i.station_id) === String(f.stationId));
+        let stockValue = 0;
         const rows = data.map(i => {
             const qty = Number(i.quantity) || 0;
             const cost = Number(i.cost_price) || 0;
             const sell = Number(i.selling_price) || 0;
+            stockValue += qty * cost;
             return [
                 esc(stationName(i.station_id)),
                 esc(i.product_type || '—'),
@@ -15862,7 +15900,7 @@ async function renderReports() {
                 formatMoney(qty * cost)
             ];
         });
-        const body = periodBanner('Inventory snapshot', f, '') +
+        const body = periodBanner('Inventory', f, '', stockValue, 'Stock value') +
             generateTable(['Station', 'Product', 'Qty (L)', 'Cost/L', 'Sell/L', 'Stock value'], rows);
         return { html: body, headers: ['Station', 'Product', 'Qty (L)', 'Cost/L', 'Sell/L', 'Stock value'], rows, filename: 'InventorySnapshot' };
     }
@@ -15879,12 +15917,14 @@ async function renderReports() {
             byCashier[cid].amount += Number(s.amount) || 0;
             byCashier[cid].qty += Number(s.quantity) || 0;
         });
+        let totalRev = 0;
         const rows = Object.keys(byCashier).map(cid => {
             const u = users.find(x => String(x.id) === String(cid));
             const d = byCashier[cid];
+            totalRev += d.amount;
             return [esc(u ? (u.name || u.username) : cid), d.count, d.qty.toFixed(2), formatMoney(d.amount)];
         });
-        const body = periodBanner('Cashier performance', f, '') +
+        const body = periodBanner('Cashier performance', f, '', totalRev, 'Total revenue') +
             generateTable(['Cashier', 'Sales #', 'Volume (L)', 'Revenue'], rows);
         return { html: body, headers: ['Cashier', 'Sales #', 'Volume (L)', 'Revenue'], rows, filename: 'CashierPerformance' };
     }
@@ -16090,9 +16130,8 @@ async function renderReports() {
             </div>
         </div>`;
 
-        const title = 'Purchase report' + (productFilter ? ' · ' + productFilter : '') + (f.stationId ? ' · ' + stationName(f.stationId) : ' · All stations');
-        const hint = 'Per delivery: quantity (L) and cost for each product. Summary cards total active (non-reversed) lines only. Use the Product filter to show one fuel type.';
-        let body = periodBanner(title, f, hint) + summaryHtml + generateTable(headers, rows, title);
+        const title = 'Purchase report' + (productFilter ? ' · ' + productFilter : '');
+        let body = periodBanner(title, f, '', totalAmt, 'Total cost') + summaryHtml + generateTable(headers, rows, title);
         return { html: body, headers: headers, rows: excelRows, filename: 'PurchaseReport' };
     }
 
