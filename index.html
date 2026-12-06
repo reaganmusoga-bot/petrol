@@ -9434,8 +9434,9 @@ async function renderBalancing() {
                     </div>
                 </div>
             </form>
+            <div id="pendingUnbalancedPanel" class="mb-3"></div>
             <div id="balancingResult" class="balancing-result mt-3">
-                <div class="intl-empty"><i class="bi bi-balance-scale"></i>Select station &amp; cashier, then load a shift</div>
+                <div class="intl-empty"><i class="bi bi-balance-scale"></i>Select station &amp; cashier, then load a shift — or pick a pending shift above</div>
             </div>
         </div>
         </div>`;
@@ -9468,6 +9469,140 @@ async function renderBalancing() {
 
     let unreconciledShifts = [];
     let currentIndex = 0;
+
+    // ---- Auto-list all unbalanced (closed, not yet reconciled) shifts ----
+    async function loadPendingUnbalancedShifts() {
+        const panel = document.getElementById('pendingUnbalancedPanel');
+        if (!panel) return;
+        panel.innerHTML = '<div class="text-muted small py-2"><span class="spinner-border spinner-border-sm me-2"></span>Checking for unbalanced shifts…</div>';
+        try {
+            const [allShifts, allRecons] = await Promise.all([
+                getAll('shifts') || [],
+                getAll('reconciliations') || []
+            ]);
+            const reconciledIds = new Set();
+            (allRecons || []).forEach(r => { if (r.shift_id) reconciledIds.add(String(r.shift_id)); });
+
+            const pending = (allShifts || []).filter(s => {
+                if (String(s.status || '').toLowerCase() !== 'closed') return false;
+                if (!s.id) return false;
+                return !reconciledIds.has(String(s.id));
+            }).map(s => {
+                let createdAt = null;
+                if (s.created_at && s.created_at.toDate) createdAt = s.created_at.toDate();
+                else if (s.created_at && s.created_at.seconds != null) createdAt = new Date(Number(s.created_at.seconds) * 1000);
+                else if (s.closed_at && s.closed_at.toDate) createdAt = s.closed_at.toDate();
+                else if (s.closed_at && s.closed_at.seconds != null) createdAt = new Date(Number(s.closed_at.seconds) * 1000);
+                else if (s.created_at) createdAt = new Date(s.created_at);
+                else if (s.shift_date) createdAt = new Date(String(s.shift_date).slice(0, 10) + 'T12:00:00');
+                return { ...s, _createdAt: createdAt && !isNaN(createdAt.getTime()) ? createdAt : new Date(0) };
+            }).sort((a, b) => b._createdAt - a._createdAt);
+
+            if (!pending.length) {
+                panel.innerHTML = `
+                    <div class="alert alert-success mb-0 d-flex align-items-center gap-2" style="border-radius:12px;">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <div><strong>All closed shifts are balanced.</strong> <span class="small text-muted">No pending reconciliations.</span></div>
+                    </div>`;
+                return;
+            }
+
+            const userMap = {};
+            (allUsers || []).forEach(u => { userMap[String(u.id)] = u.name || u.username || String(u.id).slice(0, 8); });
+
+            let cards = '';
+            pending.slice(0, 40).forEach((s, idx) => {
+                const when = s._createdAt && s._createdAt.getTime() ? s._createdAt.toLocaleString() : (s.shift_date || '—');
+                const stype = (s.shift_type || 'day').toString();
+                const cName = userMap[String(s.cashier_id)] || (s.cashier_name || String(s.cashier_id || '').slice(0, 8) || '—');
+                const stName = stationName(s.station_id) || s.station_name || '—';
+                const dayISO = s._createdAt && s._createdAt.getTime()
+                    ? ((typeof _localIsoDate === 'function') ? _localIsoDate(s._createdAt) : s._createdAt.toISOString().slice(0, 10))
+                    : (String(s.shift_date || '').slice(0, 10) || '');
+                cards += `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="border rounded-3 p-3 h-100" style="background:#fff;border-color:#fdba74 !important;">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge ${stype === 'night' ? 'badge-night' : 'badge-day'}">${esc(stype)}</span>
+                                <span class="badge bg-warning text-dark">Unbalanced</span>
+                            </div>
+                            <div class="fw-semibold mb-1">${esc(cName)}</div>
+                            <div class="small text-muted mb-1"><i class="bi bi-geo-alt"></i> ${esc(stName)}</div>
+                            <div class="small text-muted mb-2">${esc(when)}</div>
+                            <div class="small mb-2">Float ${formatMoney(s.opening_float || 0)} · Closing ${formatMoney(s.closing_cash || 0)}</div>
+                            <button type="button" class="btn btn-sm btn-primary pending-balance-btn w-100"
+                                data-station="${esc(String(s.station_id || ''))}"
+                                data-cashier="${esc(String(s.cashier_id || ''))}"
+                                data-day="${esc(dayISO)}"
+                                data-shift="${esc(String(s.id))}">
+                                <i class="bi bi-balance-scale"></i> Balance this shift
+                            </button>
+                        </div>
+                    </div>`;
+            });
+
+            panel.innerHTML = `
+                <div class="card-box" style="border:1px solid #fde68a;background:linear-gradient(180deg,#fffbeb 0%,#fff 55%);">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h6 class="mb-0"><i class="bi bi-exclamation-triangle text-warning"></i> ${pending.length} unbalanced shift${pending.length === 1 ? '' : 's'} pending</h6>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshPendingBalBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                    </div>
+                    <p class="small text-muted mb-3">Closed shifts that have not been reconciled yet. Pick one to balance it now.</p>
+                    <div class="row g-2">${cards}</div>
+                    ${pending.length > 40 ? `<div class="small text-muted mt-2">Showing first 40 of ${pending.length}.</div>` : ''}
+                </div>`;
+
+            const refreshBtn = document.getElementById('refreshPendingBalBtn');
+            if (refreshBtn) refreshBtn.onclick = () => loadPendingUnbalancedShifts();
+
+            panel.querySelectorAll('.pending-balance-btn').forEach(btn => {
+                btn.onclick = async function () {
+                    const sid = this.dataset.station;
+                    const cid = this.dataset.cashier;
+                    const day = this.dataset.day;
+                    if (!sid || !cid) { toast('Missing station or cashier on this shift', 'warning'); return; }
+                    const stEl = document.getElementById('balStation');
+                    const cEl = document.getElementById('balCashier');
+                    const fromEl = document.getElementById('balFrom');
+                    const toEl = document.getElementById('balTo');
+                    if (stEl) stEl.value = sid;
+                    if (cEl) {
+                        // Ensure option exists
+                        if (![...cEl.options].some(o => String(o.value) === String(cid))) {
+                            const opt = document.createElement('option');
+                            opt.value = cid;
+                            opt.textContent = userMap[String(cid)] || cid;
+                            cEl.appendChild(opt);
+                        }
+                        cEl.value = cid;
+                    }
+                    // Widen range to the shift day ± 1 day so the shift is found
+                    if (day) {
+                        try {
+                            const d = new Date(day + 'T12:00:00');
+                            const from = new Date(d); from.setDate(from.getDate() - 1);
+                            const to = new Date(d); to.setDate(to.getDate() + 1);
+                            const iso = (x) => (typeof _localIsoDate === 'function') ? _localIsoDate(x) : x.toISOString().slice(0, 10);
+                            if (fromEl) fromEl.value = iso(from);
+                            if (toEl) toEl.value = iso(to);
+                        } catch (_) {
+                            if (fromEl) fromEl.value = day;
+                            if (toEl) toEl.value = day;
+                        }
+                    }
+                    // Scroll to result and load
+                    const form = document.getElementById('balancingFilter');
+                    if (form) form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                    const result = document.getElementById('balancingResult');
+                    if (result) result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                };
+            });
+        } catch (err) {
+            console.warn('loadPendingUnbalancedShifts', err);
+            panel.innerHTML = `<div class="alert alert-warning mb-0">Could not load pending shifts: ${esc(err.message || err)}</div>`;
+        }
+    }
+    loadPendingUnbalancedShifts();
 
     document.getElementById('balancingFilter').onsubmit = async function(e) {
         e.preventDefault();
@@ -10045,7 +10180,10 @@ async function renderBalancing() {
                     <span class="${cls}">Difference: ${sign}${formatMoney(diff)} (${comment})</span></div>`;
                 toast('Reconciliation saved successfully', 'success');
                 unlockSubmit(document.getElementById('saveReconciliationBtn'));
-                setTimeout(() => { document.getElementById('balancingFilter').dispatchEvent(new Event('submit')); }, 1500);
+                setTimeout(() => {
+                    document.getElementById('balancingFilter').dispatchEvent(new Event('submit'));
+                    if (typeof loadPendingUnbalancedShifts === 'function') loadPendingUnbalancedShifts();
+                }, 1500);
             } catch (err) {
                 unlockSubmit(document.getElementById('saveReconciliationBtn'));
                 toast('Error saving reconciliation: ' + err.message, 'danger');
@@ -15547,6 +15685,8 @@ async function renderReports() {
     const users = await getAll('users') || [];
     const inv = await getAll('inventory') || [];
     const reconciliations = await getAll('reconciliations') || [];
+    const shortageRecoveriesRpt = await getAll('shortage_recoveries') || [];
+    try { window.__pmShortageRecoveries = shortageRecoveriesRpt; } catch (_) {}
     const stock = await getAll('stock') || [];
     const customerTransactions = await getAll('customer_transactions') || [];
     const supplierTransactions = await getAll('supplier_transactions') || [];
@@ -15577,7 +15717,8 @@ async function renderReports() {
             items: [
                 { value: 'end_of_day', label: 'End of day' },
                 { value: 'sales_summary', label: 'Sales' },
-                { value: 'cashier_performance', label: 'Cashier performance' }
+                { value: 'cashier_performance', label: 'Cashier performance' },
+                { value: 'shortage_excess', label: 'Shortage / excess' }
             ]
         },
         {
@@ -15692,6 +15833,7 @@ async function renderReports() {
         inventory_snapshot: 'Live stock levels.',
         purchase_report: 'Goods received in range.',
         cashier_performance: 'Sales by cashier.',
+        shortage_excess: 'Cashier balancing performance — shortages, excess, salary deductions & remaining.',
         bank_reconciliation: 'Live account balances + movements.'
     };
 
@@ -16112,6 +16254,185 @@ async function renderReports() {
         return { html: body, headers: ['Cashier', 'Sales #', 'Volume (L)', 'Revenue'], rows, filename: 'CashierPerformance' };
     }
 
+    function generateShortageExcess(f) {
+        const salariesAll = salaries || [];
+        const advancesAll = salaryAdvances || [];
+        const recoveries = [];
+        // shortage_recoveries may not be in outer scope — pull from getAll cache if needed via reconciliations + salaries only
+        // We already have reconciliations, salaries, salaryAdvances in renderReports scope.
+        // Optionally include shortage recoveries if loaded — check window cache
+        let shortageRecoveries = [];
+        try {
+            // renderReports may not have loaded shortage_recoveries; use empty if missing
+            if (typeof window.__pmShortageRecoveries === 'object') shortageRecoveries = window.__pmShortageRecoveries || [];
+        } catch (_) {}
+
+        // Filter reconciliations by station + date range
+        const inRange = (reconciliations || []).filter(r => {
+            if (f.stationId && String(r.station_id) !== String(f.stationId)) return false;
+            const when = (typeof recordBusinessDate === 'function')
+                ? recordBusinessDate(r)
+                : (r.timestamp || r.created_at || r.date_to || r.date_from);
+            if (f.from || f.to) {
+                if (!dateInBusinessRange(when, f.from, f.to)) return false;
+            }
+            return true;
+        });
+
+        // Per-cashier aggregates from filtered recons
+        const byCashier = {};
+        inRange.forEach(r => {
+            const cid = String(r.cashier_id || 'unknown');
+            if (!byCashier[cid]) {
+                byCashier[cid] = {
+                    count: 0, shortage: 0, excess: 0, accurate: 0, net: 0,
+                    expected: 0, actual: 0, expenses: 0
+                };
+            }
+            const d = byCashier[cid];
+            const diff = Number(r.difference) || 0;
+            d.count += 1;
+            d.net += diff;
+            d.expected += Number(r.expected_total) || 0;
+            d.actual += Number(r.adjusted_actual != null ? r.adjusted_actual : r.actual_cash) || 0;
+            d.expenses += Number(r.cashier_expenses) || 0;
+            if (Math.abs(diff) < 1) d.accurate += 1;
+            else if (diff < 0) d.shortage += Math.abs(diff);
+            else d.excess += diff;
+        });
+
+        // Lifetime (or all-time in system) shortage for remaining calc — use ALL recons for remaining,
+        // but salary deductions / recoveries are all-time (same as payroll logic)
+        const allTimeBal = {};
+        (reconciliations || []).forEach(r => {
+            if (f.stationId && String(r.station_id) !== String(f.stationId)) return;
+            const cid = String(r.cashier_id || '');
+            if (!cid) return;
+            if (!allTimeBal[cid]) allTimeBal[cid] = { shortage: 0, excess: 0 };
+            const diff = Number(r.difference) || 0;
+            if (diff < 0) allTimeBal[cid].shortage += Math.abs(diff);
+            else allTimeBal[cid].excess += diff;
+        });
+        const salaryDed = {};
+        salariesAll.forEach(s => {
+            const cid = String(s.employee_id || '');
+            if (!cid) return;
+            salaryDed[cid] = (salaryDed[cid] || 0) + (Number(s.deducted_shortage) || 0);
+        });
+        const recoveredPaid = {};
+        const recoveredForgiven = {};
+        const recovSrc = (typeof shortageRecoveriesRpt !== 'undefined' && shortageRecoveriesRpt) ? shortageRecoveriesRpt : (shortageRecoveries || []);
+        recovSrc.forEach(r => {
+            const cid = String(r.cashier_id || '');
+            if (!cid) return;
+            const amt = Number(r.amount) || 0;
+            if (r.type === 'forgiveness') recoveredForgiven[cid] = (recoveredForgiven[cid] || 0) + amt;
+            else recoveredPaid[cid] = (recoveredPaid[cid] || 0) + amt;
+        });
+
+        // Detail rows
+        const detailRows = [];
+        const detailExcel = [];
+        inRange.slice().sort((a, b) => tsMillis(b.timestamp || b.created_at) - tsMillis(a.timestamp || a.created_at)).forEach(r => {
+            const u = users.find(x => String(x.id) === String(r.cashier_id));
+            const cName = u ? (u.name || u.username) : (r.cashier_id || '—');
+            const diff = Number(r.difference) || 0;
+            let status = 'Accurate';
+            if (Math.abs(diff) >= 1) status = diff < 0 ? 'Shortage' : 'Excess';
+            const when = formatDate(r.timestamp || r.created_at || r.date_to);
+            detailRows.push([
+                esc(when),
+                esc(cName),
+                esc(stationName(r.station_id)),
+                formatMoney(r.expected_total),
+                formatMoney(r.adjusted_actual != null ? r.adjusted_actual : r.actual_cash),
+                formatMoney(r.cashier_expenses),
+                (diff >= 0 ? '+' : '') + formatMoney(diff),
+                esc(status)
+            ]);
+            detailExcel.push([
+                when, cName, stationName(r.station_id),
+                Number(r.expected_total) || 0,
+                Number(r.adjusted_actual != null ? r.adjusted_actual : r.actual_cash) || 0,
+                Number(r.cashier_expenses) || 0,
+                diff, status
+            ]);
+        });
+
+        // Summary by cashier
+        let totalShort = 0, totalExcess = 0, totalNet = 0, totalCount = 0, totalAccurate = 0;
+        const summaryRows = [];
+        const summaryExcel = [];
+        Object.keys(byCashier).sort((a, b) => {
+            const na = (users.find(u => String(u.id) === a) || {}).name || a;
+            const nb = (users.find(u => String(u.id) === b) || {}).name || b;
+            return String(na).localeCompare(String(nb));
+        }).forEach(cid => {
+            const d = byCashier[cid];
+            const u = users.find(x => String(x.id) === cid);
+            const cName = u ? (u.name || u.username) : cid;
+            const lifetimeShort = (allTimeBal[cid] || {}).shortage || 0;
+            const deducted = salaryDed[cid] || 0;
+            const paid = recoveredPaid[cid] || 0;
+            const forg = recoveredForgiven[cid] || 0;
+            const remaining = Math.max(0, lifetimeShort - deducted - paid - forg);
+            totalShort += d.shortage;
+            totalExcess += d.excess;
+            totalNet += d.net;
+            totalCount += d.count;
+            totalAccurate += d.accurate;
+            summaryRows.push([
+                esc(cName),
+                d.count,
+                d.accurate,
+                formatMoney(d.shortage),
+                formatMoney(d.excess),
+                (d.net >= 0 ? '+' : '') + formatMoney(d.net),
+                formatMoney(deducted),
+                formatMoney(remaining)
+            ]);
+            summaryExcel.push([
+                cName, d.count, d.accurate, d.shortage, d.excess, d.net, deducted, remaining
+            ]);
+        });
+
+        const kpi = reportKpiRow([
+            { label: 'Reconciliations', value: String(totalCount), tone: '' },
+            { label: 'Period shortages', value: formatMoney(totalShort), tone: 'out' },
+            { label: 'Period excess', value: formatMoney(totalExcess), tone: 'in' },
+            { label: 'Net variance', value: (totalNet >= 0 ? '+' : '') + formatMoney(totalNet), tone: totalNet < 0 ? 'out' : (totalNet > 0 ? 'in' : '') }
+        ]);
+
+        const note = `<div class="fin-note mb-3"><i class="bi bi-info-circle"></i>
+            Shortages in this period come from shift balancing (adjusted cash − expected).
+            <strong>Salary deducted</strong> and <strong>Remaining shortage</strong> are all-time for each cashier
+            (remaining = lifetime shortages − payroll deductions − recoveries − forgiveness).
+            Excess is tracked for performance and is not auto-added to salary.
+        </div>`;
+
+        const body = periodBanner('Shortage / excess — cashier balancing', f, '', totalShort, 'Period shortages') +
+            kpi + note +
+            generateTable(
+                ['Cashier', 'Balances #', 'Accurate', 'Shortage', 'Excess', 'Net variance', 'Salary deducted', 'Remaining shortage'],
+                summaryRows,
+                'Performance by cashier (period activity)'
+            ) +
+            '<div class="mt-3"></div>' +
+            generateTable(
+                ['Date', 'Cashier', 'Station', 'Expected', 'Adjusted cash', 'Expenses', 'Difference', 'Status'],
+                detailRows,
+                'Reconciliation detail'
+            );
+
+        // Prefer summary for Excel export
+        return {
+            html: body,
+            headers: ['Cashier', 'Balances #', 'Accurate', 'Shortage', 'Excess', 'Net variance', 'Salary deducted', 'Remaining shortage'],
+            rows: summaryExcel,
+            filename: 'ShortageExcess'
+        };
+    }
+
     function generateBankReconciliation(f) {
         const filtered = accounts.filter(a => !f.stationId || a.company_wide || !a.station_id || String(a.station_id) === String(f.stationId));
 
@@ -16416,6 +16737,7 @@ async function renderReports() {
                 case 'inventory_snapshot': result = generateInventorySnapshot(f); break;
                 case 'purchase_report': result = generatePurchaseReport(f); break;
                 case 'cashier_performance': result = generateCashierPerformance(f); break;
+                case 'shortage_excess': result = generateShortageExcess(f); break;
                 case 'bank_reconciliation': result = generateBankReconciliation(f); break;
                 default: result = { html: '<div class="alert alert-info">Report not implemented.</div>', headers: [], rows: [], filename: 'report' };
             }
