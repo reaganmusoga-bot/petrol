@@ -16256,18 +16256,68 @@ async function renderReports() {
 
     function generateShortageExcess(f) {
         const salariesAll = salaries || [];
-        const advancesAll = salaryAdvances || [];
-        const recoveries = [];
-        // shortage_recoveries may not be in outer scope — pull from getAll cache if needed via reconciliations + salaries only
-        // We already have reconciliations, salaries, salaryAdvances in renderReports scope.
-        // Optionally include shortage recoveries if loaded — check window cache
         let shortageRecoveries = [];
         try {
-            // renderReports may not have loaded shortage_recoveries; use empty if missing
-            if (typeof window.__pmShortageRecoveries === 'object') shortageRecoveries = window.__pmShortageRecoveries || [];
+            if (typeof shortageRecoveriesRpt !== 'undefined' && Array.isArray(shortageRecoveriesRpt)) {
+                shortageRecoveries = shortageRecoveriesRpt;
+            } else if (typeof window.__pmShortageRecoveries === 'object' && Array.isArray(window.__pmShortageRecoveries)) {
+                shortageRecoveries = window.__pmShortageRecoveries;
+            }
         } catch (_) {}
 
-        // Filter reconciliations by station + date range
+        // ---- All-time position per cashier (systematic running balance) ----
+        // Gross shortage / excess come from reconciliations.
+        // Clearances: payroll shortage deductions + recovery payments + forgiveness.
+        // Outstanding shortage = gross shortage − clearances (never below 0).
+        // Cleared shortages are NOT reflected in the final outstanding column.
+        const allTime = {}; // cid -> aggregates
+        function ensure(cid) {
+            if (!allTime[cid]) {
+                allTime[cid] = {
+                    grossShortage: 0,
+                    grossExcess: 0,
+                    reconCount: 0,
+                    accurate: 0,
+                    salaryDeducted: 0,
+                    recoveredPaid: 0,
+                    forgiven: 0
+                };
+            }
+            return allTime[cid];
+        }
+
+        (reconciliations || []).forEach(r => {
+            if (f.stationId && String(r.station_id) !== String(f.stationId)) return;
+            const cid = String(r.cashier_id || '');
+            if (!cid) return;
+            const d = ensure(cid);
+            const diff = Number(r.difference) || 0;
+            d.reconCount += 1;
+            if (Math.abs(diff) < 1) d.accurate += 1;
+            else if (diff < 0) d.grossShortage += Math.abs(diff);
+            else d.grossExcess += diff;
+        });
+
+        salariesAll.forEach(s => {
+            const cid = String(s.employee_id || '');
+            if (!cid) return;
+            const amt = Number(s.deducted_shortage) || 0;
+            if (amt <= 0) return;
+            ensure(cid).salaryDeducted += amt;
+        });
+
+        shortageRecoveries.forEach(r => {
+            const cid = String(r.cashier_id || '');
+            if (!cid) return;
+            if (f.stationId && r.station_id && String(r.station_id) !== String(f.stationId)) return;
+            const amt = Number(r.amount) || 0;
+            if (amt <= 0) return;
+            const d = ensure(cid);
+            if (r.type === 'forgiveness' || r.status === 'forgiven') d.forgiven += amt;
+            else d.recoveredPaid += amt;
+        });
+
+        // Period activity (for audit trail of what happened in the filter range)
         const inRange = (reconciliations || []).filter(r => {
             if (f.stationId && String(r.station_id) !== String(f.stationId)) return false;
             const when = (typeof recordBusinessDate === 'function')
@@ -16279,60 +16329,20 @@ async function renderReports() {
             return true;
         });
 
-        // Per-cashier aggregates from filtered recons
-        const byCashier = {};
+        const periodByCashier = {};
         inRange.forEach(r => {
             const cid = String(r.cashier_id || 'unknown');
-            if (!byCashier[cid]) {
-                byCashier[cid] = {
-                    count: 0, shortage: 0, excess: 0, accurate: 0, net: 0,
-                    expected: 0, actual: 0, expenses: 0
-                };
-            }
-            const d = byCashier[cid];
+            if (!periodByCashier[cid]) periodByCashier[cid] = { count: 0, shortage: 0, excess: 0, accurate: 0 };
+            const d = periodByCashier[cid];
             const diff = Number(r.difference) || 0;
             d.count += 1;
-            d.net += diff;
-            d.expected += Number(r.expected_total) || 0;
-            d.actual += Number(r.adjusted_actual != null ? r.adjusted_actual : r.actual_cash) || 0;
-            d.expenses += Number(r.cashier_expenses) || 0;
             if (Math.abs(diff) < 1) d.accurate += 1;
             else if (diff < 0) d.shortage += Math.abs(diff);
             else d.excess += diff;
         });
 
-        // Lifetime (or all-time in system) shortage for remaining calc — use ALL recons for remaining,
-        // but salary deductions / recoveries are all-time (same as payroll logic)
-        const allTimeBal = {};
-        (reconciliations || []).forEach(r => {
-            if (f.stationId && String(r.station_id) !== String(f.stationId)) return;
-            const cid = String(r.cashier_id || '');
-            if (!cid) return;
-            if (!allTimeBal[cid]) allTimeBal[cid] = { shortage: 0, excess: 0 };
-            const diff = Number(r.difference) || 0;
-            if (diff < 0) allTimeBal[cid].shortage += Math.abs(diff);
-            else allTimeBal[cid].excess += diff;
-        });
-        const salaryDed = {};
-        salariesAll.forEach(s => {
-            const cid = String(s.employee_id || '');
-            if (!cid) return;
-            salaryDed[cid] = (salaryDed[cid] || 0) + (Number(s.deducted_shortage) || 0);
-        });
-        const recoveredPaid = {};
-        const recoveredForgiven = {};
-        const recovSrc = (typeof shortageRecoveriesRpt !== 'undefined' && shortageRecoveriesRpt) ? shortageRecoveriesRpt : (shortageRecoveries || []);
-        recovSrc.forEach(r => {
-            const cid = String(r.cashier_id || '');
-            if (!cid) return;
-            const amt = Number(r.amount) || 0;
-            if (r.type === 'forgiveness') recoveredForgiven[cid] = (recoveredForgiven[cid] || 0) + amt;
-            else recoveredPaid[cid] = (recoveredPaid[cid] || 0) + amt;
-        });
-
-        // Detail rows
+        // Detail rows (period) — still show original balancing result for audit
         const detailRows = [];
-        const detailExcel = [];
         inRange.slice().sort((a, b) => tsMillis(b.timestamp || b.created_at) - tsMillis(a.timestamp || a.created_at)).forEach(r => {
             const u = users.find(x => String(x.id) === String(r.cashier_id));
             const cName = u ? (u.name || u.username) : (r.cashier_id || '—');
@@ -16350,84 +16360,101 @@ async function renderReports() {
                 (diff >= 0 ? '+' : '') + formatMoney(diff),
                 esc(status)
             ]);
-            detailExcel.push([
-                when, cName, stationName(r.station_id),
-                Number(r.expected_total) || 0,
-                Number(r.adjusted_actual != null ? r.adjusted_actual : r.actual_cash) || 0,
-                Number(r.cashier_expenses) || 0,
-                diff, status
-            ]);
         });
 
-        // Summary by cashier
-        let totalShort = 0, totalExcess = 0, totalNet = 0, totalCount = 0, totalAccurate = 0;
+        // Final-stage summary: outstanding only (cleared shortages removed)
+        let totGrossShort = 0, totCleared = 0, totOutstanding = 0, totExcess = 0, totCashiersOpen = 0;
         const summaryRows = [];
         const summaryExcel = [];
-        Object.keys(byCashier).sort((a, b) => {
+        const cids = Object.keys(allTime).sort((a, b) => {
             const na = (users.find(u => String(u.id) === a) || {}).name || a;
             const nb = (users.find(u => String(u.id) === b) || {}).name || b;
             return String(na).localeCompare(String(nb));
-        }).forEach(cid => {
-            const d = byCashier[cid];
+        });
+
+        cids.forEach(cid => {
+            const d = allTime[cid];
             const u = users.find(x => String(x.id) === cid);
             const cName = u ? (u.name || u.username) : cid;
-            const lifetimeShort = (allTimeBal[cid] || {}).shortage || 0;
-            const deducted = salaryDed[cid] || 0;
-            const paid = recoveredPaid[cid] || 0;
-            const forg = recoveredForgiven[cid] || 0;
-            const remaining = Math.max(0, lifetimeShort - deducted - paid - forg);
-            totalShort += d.shortage;
-            totalExcess += d.excess;
-            totalNet += d.net;
-            totalCount += d.count;
-            totalAccurate += d.accurate;
+            const cleared = (d.salaryDeducted || 0) + (d.recoveredPaid || 0) + (d.forgiven || 0);
+            // Systematic reduction: clearances apply to gross shortage only
+            const outstanding = Math.max(0, (d.grossShortage || 0) - cleared);
+            const excess = d.grossExcess || 0;
+            // Final stage label — only one primary outcome
+            let finalStatus = 'Clear';
+            if (outstanding > 0.009) finalStatus = 'Shortage';
+            else if (excess > 0.009) finalStatus = 'Excess';
+
+            totGrossShort += d.grossShortage || 0;
+            totCleared += cleared;
+            totOutstanding += outstanding;
+            totExcess += excess;
+            if (outstanding > 0.009) totCashiersOpen += 1;
+
+            const period = periodByCashier[cid] || { count: 0, shortage: 0, excess: 0, accurate: 0 };
+
+            // Only list cashiers who had balancing activity or still have open shortage/excess
+            if ((d.reconCount || 0) === 0 && outstanding <= 0 && excess <= 0) return;
+
             summaryRows.push([
                 esc(cName),
-                d.count,
-                d.accurate,
-                formatMoney(d.shortage),
-                formatMoney(d.excess),
-                (d.net >= 0 ? '+' : '') + formatMoney(d.net),
-                formatMoney(deducted),
-                formatMoney(remaining)
+                period.count || d.reconCount || 0,
+                formatMoney(d.grossShortage || 0),
+                formatMoney(cleared),
+                outstanding > 0.009
+                    ? `<span class="diff-negative fw-bold">${formatMoney(outstanding)}</span>`
+                    : formatMoney(0),
+                excess > 0.009
+                    ? `<span class="diff-positive fw-bold">${formatMoney(excess)}</span>`
+                    : formatMoney(0),
+                esc(finalStatus)
             ]);
             summaryExcel.push([
-                cName, d.count, d.accurate, d.shortage, d.excess, d.net, deducted, remaining
+                cName,
+                period.count || d.reconCount || 0,
+                d.grossShortage || 0,
+                cleared,
+                outstanding,
+                excess,
+                finalStatus
             ]);
         });
 
         const kpi = reportKpiRow([
-            { label: 'Reconciliations', value: String(totalCount), tone: '' },
-            { label: 'Period shortages', value: formatMoney(totalShort), tone: 'out' },
-            { label: 'Period excess', value: formatMoney(totalExcess), tone: 'in' },
-            { label: 'Net variance', value: (totalNet >= 0 ? '+' : '') + formatMoney(totalNet), tone: totalNet < 0 ? 'out' : (totalNet > 0 ? 'in' : '') }
+            { label: 'Gross shortages (all time)', value: formatMoney(totGrossShort), tone: 'out' },
+            { label: 'Cleared (salary + recovery + forgive)', value: formatMoney(totCleared), tone: 'in' },
+            { label: 'Outstanding shortage (final)', value: formatMoney(totOutstanding), tone: totOutstanding > 0 ? 'out' : 'in' },
+            { label: 'Excess (not offset)', value: formatMoney(totExcess), tone: totExcess > 0 ? 'in' : '' }
         ]);
 
         const note = `<div class="fin-note mb-3"><i class="bi bi-info-circle"></i>
-            Shortages in this period come from shift balancing (adjusted cash − expected).
-            <strong>Salary deducted</strong> and <strong>Remaining shortage</strong> are all-time for each cashier
-            (remaining = lifetime shortages − payroll deductions − recoveries − forgiveness).
-            Excess is tracked for performance and is not auto-added to salary.
+            <strong>Final stage only:</strong> Outstanding shortage = gross balancing shortages − amounts already cleared
+            (salary deductions + cashier recoveries + forgiveness). Once cleared, those amounts no longer appear as open shortage.
+            Excess is shown separately and is not used to auto-offset shortage.
+            Period detail below is the audit trail of each balance; the summary is the live position after clearances.
         </div>`;
 
-        const body = periodBanner('Shortage / excess — cashier balancing', f, '', totalShort, 'Period shortages') +
-            kpi + note +
+        const openNote = totCashiersOpen
+            ? `<div class="alert alert-warning py-2 mb-3"><strong>${totCashiersOpen}</strong> cashier(s) still have outstanding shortage totaling <strong>${formatMoney(totOutstanding)}</strong>.</div>`
+            : `<div class="alert alert-success py-2 mb-3">No outstanding shortages — all recorded shortages have been cleared.</div>`;
+
+        const body = periodBanner('Shortage / excess — final position', f, 'Outstanding after salary deductions & recoveries', totOutstanding, 'Outstanding shortage') +
+            kpi + note + openNote +
             generateTable(
-                ['Cashier', 'Balances #', 'Accurate', 'Shortage', 'Excess', 'Net variance', 'Salary deducted', 'Remaining shortage'],
+                ['Cashier', 'Balances #', 'Gross shortage', 'Cleared', 'Outstanding shortage', 'Excess', 'Final status'],
                 summaryRows,
-                'Performance by cashier (period activity)'
+                'Final position by cashier (cleared shortages removed from outstanding)'
             ) +
             '<div class="mt-3"></div>' +
             generateTable(
                 ['Date', 'Cashier', 'Station', 'Expected', 'Adjusted cash', 'Expenses', 'Difference', 'Status'],
                 detailRows,
-                'Reconciliation detail'
+                'Period balancing detail (audit trail)'
             );
 
-        // Prefer summary for Excel export
         return {
             html: body,
-            headers: ['Cashier', 'Balances #', 'Accurate', 'Shortage', 'Excess', 'Net variance', 'Salary deducted', 'Remaining shortage'],
+            headers: ['Cashier', 'Balances #', 'Gross shortage', 'Cleared', 'Outstanding shortage', 'Excess', 'Final status'],
             rows: summaryExcel,
             filename: 'ShortageExcess'
         };
