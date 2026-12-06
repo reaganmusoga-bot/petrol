@@ -8566,24 +8566,36 @@ async function renderSales() {
         };
     });
 
-    // ---- Invoice button ----
+    // ---- Invoice button (all cart lines for same transaction) ----
     document.querySelectorAll('.invoice-btn').forEach(btn => {
         btn.onclick = async function() {
             const id = this.dataset.id;
             const doc = await getDoc('sales', id);
             if (!doc) { toast('Sale not found', 'danger'); return; }
             const settings = getCompanySettings();
-            const items = [{
-                product: doc.product_type,
-                qty: doc.quantity,
-                price: doc.selling_price
-            }];
+            const txn = doc.transaction_id || id;
+            // Collect every line posted under this transaction (multi-item cart)
+            const related = (sales || []).filter(s => {
+                if (s.status === 'reversed' || s.reversed === true) return false;
+                if (s.type === 'payment') return false;
+                const sid = s.transaction_id || s.id;
+                return String(sid) === String(txn);
+            });
+            const lines = related.length ? related : [doc];
+            const items = lines.map(s => ({
+                product: s.product_type || s.product || '—',
+                qty: Number(s.quantity) || 0,
+                price: Number(s.selling_price) || 0
+            }));
+            const totalAmt = lines.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+            const totalDisc = lines.reduce((sum, s) => sum + (Number(s.discount) || 0), 0);
+            const totalTax = lines.reduce((sum, s) => sum + (Number(s.tax_amount) || 0), 0);
             showInvoice({
-                transactionId: doc.transaction_id || id,
+                transactionId: txn,
                 items: items,
-                total: Number(doc.amount) || 0,
-                discount: doc.discount || 0,
-                tax: doc.tax_amount || 0,
+                total: totalAmt || Number(doc.amount) || 0,
+                discount: totalDisc || doc.discount || 0,
+                tax: totalTax || doc.tax_amount || 0,
                 tax_label: doc.tax_label || settings.tax_label,
                 tax_inclusive: doc.tax_inclusive === true,
                 payment: doc.payment_method || 'cash',
@@ -10927,7 +10939,21 @@ async function renderStock() {
                         </div>
 
                         <div class="form-section">
-                            <div class="form-section-title">Line items</div>
+                            <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                                <div style="flex:1 1 220px;min-width:180px;">
+                                    <label class="form-label mb-1" for="recvProductSearch">Add product</label>
+                                    <input type="search" id="recvProductSearch" class="form-control" placeholder="Search product…" autocomplete="off" style="min-height:38px;border-radius:8px;">
+                                </div>
+                                <div style="flex:1 1 200px;min-width:160px;">
+                                    <label class="form-label mb-1" for="recvProductPicker">&nbsp;</label>
+                                    <select id="recvProductPicker" class="form-select" style="min-height:38px;border-radius:8px;">
+                                        <option value="">Select product…</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="btn btn-primary" id="recvAddProductBtn" style="min-height:38px;border-radius:8px;font-weight:650;">
+                                    <i class="bi bi-plus-lg"></i> Add
+                                </button>
+                            </div>
                             <div class="table-responsive intl-table-wrap" style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                                 <table class="table table-sm mb-0 align-middle qb-cart-table" id="offloadTable" style="min-width:100%;">
                                     <thead>
@@ -10942,9 +10968,7 @@ async function renderStock() {
                                     <tbody id="offloadItems"></tbody>
                                 </table>
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="addOffloadRow" style="border-radius:8px;">
-                                <i class="bi bi-plus-lg"></i> Add line
-                            </button>
+                            <div id="recvEmptyHint" class="small text-muted mt-2"><i class="bi bi-info-circle"></i> Search or select a product to add a line.</div>
                         </div>
 
                         <div class="form-section" style="border-bottom:none;">
@@ -11081,6 +11105,12 @@ async function renderStock() {
             setActive(this); showRecv();
             const f = document.getElementById('stockForm');
             if (f) f.reset();
+            const tbody = document.getElementById('offloadItems');
+            if (tbody) tbody.innerHTML = '';
+            const search = document.getElementById('recvProductSearch');
+            if (search) search.value = '';
+            if (typeof refreshRecvProductPicker === 'function') refreshRecvProductPicker('');
+            if (typeof updateTotals === 'function') updateTotals();
         };
         function submitRecv(doPrint) {
             showRecv();
@@ -11101,20 +11131,66 @@ async function renderStock() {
         if (printBtn) printBtn.onclick = function(e) { e.preventDefault(); submitRecv(true); };
     })();
 
-    // ---- Offload row management ----
-    function addOffloadRow(product = '', qty = '', cost = '') {
+    // ---- Offload row management (select product → add row; hide used products) ----
+    const allRecvProducts = productTypes.length > 0
+        ? productTypes.slice()
+        : ['Petrol', 'Diesel', 'Gas', 'Paraffin'];
+
+    function usedRecvProducts() {
+        return Array.from(document.querySelectorAll('.offload-row .offload-product-name'))
+            .map(el => (el.dataset.product || el.textContent || '').trim())
+            .filter(Boolean);
+    }
+
+    function refreshRecvProductPicker(filterText) {
+        const picker = document.getElementById('recvProductPicker');
+        if (!picker) return;
+        const used = new Set(usedRecvProducts().map(p => p.toLowerCase()));
+        const q = (filterText || '').toLowerCase().trim();
+        const available = allRecvProducts.filter(p => {
+            if (used.has(String(p).toLowerCase())) return false;
+            if (q && String(p).toLowerCase().indexOf(q) === -1) return false;
+            return true;
+        });
+        const prev = picker.value;
+        picker.innerHTML = '<option value="">Select product…</option>' +
+            available.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        if (prev && available.some(p => String(p) === prev)) picker.value = prev;
+        const hint = document.getElementById('recvEmptyHint');
         const tbody = document.getElementById('offloadItems');
+        if (hint && tbody) {
+            hint.style.display = tbody.children.length ? 'none' : '';
+        }
+    }
+
+    function addOffloadRow(product, qty, cost) {
+        if (!product) return;
+        const tbody = document.getElementById('offloadItems');
+        if (!tbody) return;
+        // Prevent duplicates
+        const already = usedRecvProducts().some(p => p.toLowerCase() === String(product).toLowerCase());
+        if (already) { toast('Product already added', 'warning'); return; }
+
+        // Default cost from inventory for current station if available
+        let defaultCost = cost;
+        if (defaultCost === undefined || defaultCost === null || defaultCost === '') {
+            const st = (document.getElementById('recStation') || {}).value || '';
+            const invItem = inv.find(i => String(i.station_id) === String(st) && i.product_type === product);
+            defaultCost = invItem && invItem.cost_price != null ? Number(invItem.cost_price) : '';
+        }
+
         const row = document.createElement('tr');
         row.className = 'offload-row';
         row.innerHTML = `
             <td>
-                <select class="form-select offload-product" style="min-height:38px;border-radius:8px;">${productOpts}</select>
+                <span class="offload-product-name fw-semibold" data-product="${esc(product)}">${esc(product)}</span>
+                <input type="hidden" class="offload-product" value="${esc(product)}">
             </td>
             <td>
-                <input type="number" class="form-control offload-qty text-end" step="0.01" min="0.01" value="${qty}" placeholder="0.00" style="min-height:38px;border-radius:8px;">
+                <input type="number" class="form-control offload-qty text-end" step="0.01" min="0.01" value="${qty || ''}" placeholder="0.00" style="min-height:38px;border-radius:8px;">
             </td>
             <td>
-                <input type="number" class="form-control offload-cost text-end" step="1" min="0" value="${cost}" placeholder="0" style="min-height:38px;border-radius:8px;">
+                <input type="number" class="form-control offload-cost text-end" step="1" min="0" value="${defaultCost !== '' && defaultCost != null ? defaultCost : ''}" placeholder="0" style="min-height:38px;border-radius:8px;">
             </td>
             <td class="text-end">
                 <span class="offload-line-total fw-bold" style="font-variant-numeric:tabular-nums;">0</span>
@@ -11128,24 +11204,60 @@ async function renderStock() {
         const costInput = row.querySelector('.offload-cost');
         const lineTotal = row.querySelector('.offload-line-total');
         const updateLine = () => {
-            const qty = parseFloat(qtyInput.value) || 0;
-            const cost = parseFloat(costInput.value) || 0;
-            lineTotal.textContent = formatMoney(qty * cost);
+            const qv = parseFloat(qtyInput.value) || 0;
+            const cv = parseFloat(costInput.value) || 0;
+            lineTotal.textContent = formatMoney(qv * cv);
             updateTotals();
         };
         qtyInput.addEventListener('input', updateLine);
         costInput.addEventListener('input', updateLine);
         row.querySelector('.remove-offload-row').addEventListener('click', function() {
-            if (tbody.children.length > 1) row.remove();
+            row.remove();
+            refreshRecvProductPicker((document.getElementById('recvProductSearch') || {}).value || '');
             updateTotals();
         });
         updateLine();
+        refreshRecvProductPicker((document.getElementById('recvProductSearch') || {}).value || '');
+        try { qtyInput.focus(); } catch (_) {}
     }
 
-    addOffloadRow();
-    addOffloadRow();
-
-    document.getElementById('addOffloadRow').addEventListener('click', () => addOffloadRow());
+    // Wire search + picker
+    (function() {
+        const search = document.getElementById('recvProductSearch');
+        const picker = document.getElementById('recvProductPicker');
+        const addBtn = document.getElementById('recvAddProductBtn');
+        function doAdd() {
+            const product = (picker && picker.value) || '';
+            if (!product) { toast('Select a product first', 'warning'); return; }
+            addOffloadRow(product);
+            if (picker) picker.value = '';
+            if (search) search.value = '';
+            refreshRecvProductPicker('');
+        }
+        if (addBtn) addBtn.onclick = doAdd;
+        if (picker) {
+            picker.onchange = function() {
+                if (this.value) doAdd();
+            };
+        }
+        if (search) {
+            search.oninput = function() { refreshRecvProductPicker(this.value); };
+            search.onkeydown = function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    // If one match, select it
+                    const opts = Array.from((picker || {}).options || []).filter(o => o.value);
+                    if (opts.length === 1) {
+                        picker.value = opts[0].value;
+                        doAdd();
+                    } else if (picker && picker.value) {
+                        doAdd();
+                    }
+                }
+            };
+        }
+        refreshRecvProductPicker('');
+    })();
 
     function updateTotals() {
         const rows = document.querySelectorAll('.offload-row');
