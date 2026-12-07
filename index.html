@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PetroManager Pro v2.0 by Reagan Musoga 2026</title>
+    <title>PetroManager Pro v2.0 — Reagan Musoga</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="manifest" href="manifest.json">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
@@ -447,27 +447,9 @@
         .page-content .sales-history-wrap {
             border: 1px solid #d6e0ec;
             border-radius: 14px;
-            overflow: auto !important;
-            max-width: 100%;
-            -webkit-overflow-scrolling: touch;
+            overflow: auto;
             background: #fff;
             box-shadow: 0 1px 3px rgba(11, 26, 51, 0.04);
-        }
-        .page-content .table-responsive {
-            max-height: min(70vh, 640px);
-        }
-        .page-content .table-responsive > table,
-        .page-content .intl-table-wrap > table,
-        .page-content .sales-history-wrap > table {
-            width: max-content;
-            min-width: 100%;
-        }
-        /* Sticky header inside scrollable tables */
-        .page-content .table-responsive thead th,
-        .page-content .intl-table-wrap thead th {
-            position: sticky;
-            top: 0;
-            z-index: 2;
         }
         .page-content table.table,
         .page-content .sales-history-table {
@@ -1463,16 +1445,7 @@
         @media (max-width: 992px) { .dash-charts { grid-template-columns: 1fr; } }
         .quick-action-card { cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
         .quick-action-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-        .table-responsive {
-            max-width: 100%;
-            overflow-x: auto !important;
-            overflow-y: auto !important;
-            -webkit-overflow-scrolling: touch;
-        }
-        .table-responsive > table {
-            width: max-content;
-            min-width: 100%;
-        }
+        .table-responsive { max-width: 100%; }
 
 
         .report-filter .form-label { font-weight: 600; font-size: 0.8rem; margin-bottom: 2px; }
@@ -1723,21 +1696,11 @@
         .intl-table-wrap {
             border: 1px solid #e2e8f0;
             border-radius: 12px;
-            overflow: auto !important;
-            max-width: 100%;
-            max-height: min(70vh, 640px);
-            -webkit-overflow-scrolling: touch;
+            overflow: hidden;
             background: var(--card-bg);
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         }
-        .intl-table-wrap .table {
-            margin: 0;
-            font-size: 0.84rem;
-            border-collapse: separate;
-            border-spacing: 0;
-            width: max-content;
-            min-width: 100%;
-        }
+        .intl-table-wrap .table { margin: 0; font-size: 0.84rem; border-collapse: separate; border-spacing: 0; }
         .intl-table-wrap thead th {
             background: linear-gradient(180deg, #0b1a33 0%, #132a4a 100%);
             color: #f8fafc;
@@ -5336,58 +5299,6 @@ function systemCashAccountIdLegacy(kind) {
     if (kind === 'petty_cash') return 'petty_cash_' + cid;
     return null;
 }
-async function resolveCustomerCreditLimit(customerId, companyId) {
-    /** Canonical cl_{company}_{customer}; migrates legacy random-id docs when found. */
-    if (!customerId || !companyId) return { limit: 0, docId: null };
-    const canonicalId = 'cl_' + companyId + '_' + customerId;
-    try {
-        const canRef = db.collection('credit_limits').doc(canonicalId);
-        const canSnap = await canRef.get();
-        if (canSnap.exists) {
-            return { limit: Number(canSnap.data().limit) || 0, docId: canonicalId };
-        }
-        let legacy = null;
-        try {
-            const q = await db.collection('credit_limits')
-                .where('companyId', '==', companyId)
-                .where('customer_id', '==', String(customerId))
-                .limit(5)
-                .get();
-            q.forEach(doc => {
-                if (doc.id === canonicalId) return;
-                const lim = Number(doc.data().limit) || 0;
-                if (!legacy || lim > legacy.limit) legacy = { id: doc.id, limit: lim };
-            });
-        } catch (qErr) {
-            try {
-                const all = await getAll('credit_limits') || [];
-                all.forEach(row => {
-                    if (String(row.customer_id) !== String(customerId)) return;
-                    if (String(row.id) === canonicalId) return;
-                    const lim = Number(row.limit) || 0;
-                    if (!legacy || lim > legacy.limit) legacy = { id: row.id, limit: lim };
-                });
-            } catch (_) {}
-        }
-        if (legacy && legacy.limit > 0) {
-            await canRef.set({
-                customer_id: String(customerId),
-                supplier_id: null,
-                limit: legacy.limit,
-                companyId: companyId,
-                migrated_from: legacy.id,
-                created_by: (state.user && state.user.id) || 'system',
-                created_at: firebase.firestore.FieldValue.serverTimestamp(),
-                updated_at: firebase.firestore.FieldValue.serverTimestamp()
-            }, { merge: true });
-            return { limit: legacy.limit, docId: canonicalId };
-        }
-    } catch (err) {
-        console.warn('resolveCustomerCreditLimit', err);
-    }
-    return { limit: 0, docId: canonicalId };
-}
-
 function resolveAccountRefId(source, stationId) {
     if (source === 'cash_till' || source === 'petty_cash') {
         return systemCashAccountId(source, stationId);
@@ -8284,11 +8195,6 @@ async function renderSales() {
                 return out;
             })();
 
-            // Migrate legacy credit_limits → canonical id BEFORE the transaction
-            if (customerId && String(payment || '').toLowerCase() === 'credit' && state.user && state.user.companyId) {
-                try { await resolveCustomerCreditLimit(customerId, state.user.companyId); } catch (_) {}
-            }
-
             await db.runTransaction(async (tx) => {
                 const companyId = state.user.companyId;
                 const updates = [];
@@ -8336,7 +8242,9 @@ async function renderSales() {
                         custExists = true;
                         currentBal = Number(custDoc.data().current_balance) || 0;
                     }
-                    // Canonical credit-limit doc (legacy docs migrated before this transaction)
+                    // Credit-limit check INSIDE transaction (all reads via tx)
+                    // Prefer deterministic doc id; do NOT run a free query inside the transaction
+                    // (Firestore requires all reads before writes; non-tx queries are unsafe here)
                     const limitId = 'cl_' + companyId + '_' + customerId;
                     const limitRef = db.collection('credit_limits').doc(limitId);
                     const limitDoc = await tx.get(limitRef);
@@ -8344,6 +8252,8 @@ async function renderSales() {
                     if (limitDoc.exists) {
                         limitVal = Number(limitDoc.data().limit) || 0;
                     }
+                    // Note: legacy random-id credit_limits are not read inside the tx.
+                    // Migrate them to cl_{companyId}_{customerId} outside the sale path if needed.
                     if (limitVal > 0 && (currentBal + grandTotal) > limitVal) {
                         throw new Error(
                             'Credit limit exceeded. Limit: ' + formatMoney(limitVal) +
@@ -8353,9 +8263,8 @@ async function renderSales() {
                     }
                 }
 
-                // Cash till deposit — ONLY physical cash (not mobile money / card / bank / cheque)
-                const payNorm = String(payment || 'cash').toLowerCase();
-                const depositsToTill = (payNorm === 'cash') && Number(grandTotal) > 0;
+                // Cash till deposit (read before write)
+                const depositsToTill = payment !== 'credit' && Number(grandTotal) > 0;
                 let tillRef = null;
                 let tillBal = 0;
                 let tillExists = false;
@@ -8570,20 +8479,16 @@ async function renderSales() {
             const payment = (this.dataset.payment || 'cash').toLowerCase();
             const customerId = this.dataset.customer || '';
 
-            const isCashSale = (String(payment || '').toLowerCase() === 'cash');
-            const isCreditSale = (String(payment || '').toLowerCase() === 'credit');
             if (!confirm('Reverse this sale?\n\n' + qty + ' L of ' + product + ' will be restored to stock.' +
-                (isCreditSale && customerId
+                (payment === 'credit' && customerId
                     ? '\nCustomer credit balance will be reduced by the sale amount.'
-                    : (isCashSale
-                        ? '\nCash till balance will be reduced by the sale amount.'
-                        : '\nNon-cash sale — till will not be changed.')) +
+                    : '\nCash / till balance will be reduced by the sale amount.') +
                 '\n\nThe original record stays in history as Reversed.'))
                 return;
 
             try {
                 showLoading(true);
-                if (isCashSale) {
+                if (payment !== 'credit') {
                     await ensureSystemCashAccounts(stationId);
                 }
                 const companyId = state.user ? state.user.companyId : null;
@@ -8592,9 +8497,9 @@ async function renderSales() {
                 const preferredRef = db.collection('inventory').doc(preferredId);
                 const legacyRef = preferredId !== legacyId ? db.collection('inventory').doc(legacyId) : null;
                 const saleRef = db.collection('sales').doc(String(id));
-                const tillId = isCashSale ? systemCashAccountId('cash_till', stationId) : null;
+                const tillId = (payment !== 'credit') ? systemCashAccountId('cash_till', stationId) : null;
                 const tillRef = tillId ? db.collection('bank_accounts').doc(tillId) : null;
-                const custRef = (isCreditSale && customerId) ? db.collection('customers').doc(String(customerId)) : null;
+                const custRef = (payment === 'credit' && customerId) ? db.collection('customers').doc(String(customerId)) : null;
 
                 await db.runTransaction(async (tx) => {
                     // ---- ALL READS ----
@@ -8664,7 +8569,7 @@ async function renderSales() {
                         reversed: true,
                         reversed_at: firebase.firestore.FieldValue.serverTimestamp(),
                         reversed_by: state.user.id,
-                        till_reversal_applied: (String(payment||'').toLowerCase() === 'cash'),
+                        till_reversal_applied: payment !== 'credit',
                         till_reversal_at: firebase.firestore.FieldValue.serverTimestamp()
                     });
 
@@ -8712,14 +8617,14 @@ async function renderSales() {
                 await logAudit('reverse_sale', {
                     saleId: id, product, qty, amount, payment,
                     customerId: customerId || null,
-                    till_reversed: isCashSale
+                    till_reversed: payment !== 'credit'
                 });
 
                 toast(
                     'Sale reversed. Stock restored' +
-                    (isCreditSale && customerId
+                    (payment === 'credit' && customerId
                         ? ' and customer balance reduced.'
-                        : (isCashSale ? ' and till balance reduced.' : '.')),
+                        : ' and till balance reduced.'),
                     'success'
                 );
             } catch (err) {
@@ -9581,7 +9486,6 @@ async function renderBalancing() {
             const pending = (allShifts || []).filter(s => {
                 if (String(s.status || '').toLowerCase() !== 'closed') return false;
                 if (!s.id) return false;
-                if (s.reconciled === true || String(s.status || '').toLowerCase() === 'reconciled') return false;
                 return !reconciledIds.has(String(s.id));
             }).map(s => {
                 let createdAt = null;
@@ -9736,14 +9640,8 @@ async function renderBalancing() {
                 filter: r => String(r.station_id) === String(stationId)
             });
             const reconciledShiftIds = new Set();
-            reconRaw.forEach(data => {
-                if (data.shift_id != null && data.shift_id !== '') reconciledShiftIds.add(String(data.shift_id));
-            });
-            // Prefer explicit shift.reconciled flag; also match reconciliations by String(shift_id)
-            unreconciledShifts = shifts.filter(s => {
-                if (s.reconciled === true || s.status === 'reconciled') return false;
-                return !reconciledShiftIds.has(String(s.id));
-            });
+            reconRaw.forEach(data => { if (data.shift_id) reconciledShiftIds.add(data.shift_id); });
+            unreconciledShifts = shifts.filter(s => !reconciledShiftIds.has(s.id));
             if (unreconciledShifts.length === 0) {
                 document.getElementById('balancingResult').innerHTML =
                     `<div class="alert alert-success">✅ All shifts for this cashier have been reconciled. No pending shifts.</div>`;
@@ -10243,7 +10141,7 @@ async function renderBalancing() {
                 await addDoc('reconciliations', {
                     station_id: stationId,
                     cashier_id: cashierId,
-                    shift_id: String(shift.id),
+                    shift_id: shift.id,
                     date_from: document.getElementById('balFrom').value,
                     date_to: document.getElementById('balTo').value,
                     expected_total: liveExpected,
@@ -10257,28 +10155,14 @@ async function renderBalancing() {
                     difference: diff,
                     comment: comment,
                     reconciled_by: state.user.id,
-                    companyId: state.user.companyId || null,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp()
                 });
-                // Lock the shift so it cannot appear as unbalanced again
-                try {
-                    await updateDoc('shifts', shift.id, {
-                        reconciled: true,
-                        reconciled_at: firebase.firestore.FieldValue.serverTimestamp(),
-                        reconciled_by: state.user.id,
-                        reconciliation_difference: diff,
-                        reconciliation_comment: comment
-                    });
-                    shift.reconciled = true;
-                } catch (shiftLockErr) {
-                    console.warn('Could not mark shift reconciled:', shiftLockErr);
-                }
                 for (const eid of expenseIds) {
                     try {
                         await updateDoc('expenses', eid, {
                             reconciled: true,
                             reconciled_at: firebase.firestore.FieldValue.serverTimestamp(),
-                            reconciled_shift_id: String(shift.id)
+                            reconciled_shift_id: shift.id
                         });
                     } catch (_) { /* non-fatal */ }
                 }
@@ -15965,11 +15849,10 @@ async function renderReports() {
     }
 
     function generateTable(headers, rows, title) {
-        let tableHtml = `<div class="table-responsive intl-table-wrap" style="overflow:auto;max-width:100%;max-height:min(70vh,640px);-webkit-overflow-scrolling:touch;">`;
-        if (title) tableHtml += `<div class="fw-bold px-2 pt-2 pb-1" style="position:sticky;left:0;">${esc(title)}</div>`;
-        tableHtml += `<table class="table table-sm mb-0 align-middle table-report" style="width:max-content;min-width:100%;">`;
+        let tableHtml = `<div class="table-responsive intl-table-wrap"><table class="table table-sm mb-0 align-middle table-report">`;
+        if (title) tableHtml += `<caption class="fw-bold px-2 pt-2">${esc(title)}</caption>`;
         tableHtml += `<thead style="position:sticky;top:0;z-index:2;"><tr>`;
-        headers.forEach(h => { tableHtml += `<th style="white-space:nowrap;">${esc(h)}</th>`; });
+        headers.forEach(h => { tableHtml += `<th>${esc(h)}</th>`; });
         tableHtml += `</tr></thead><tbody>`;
         if (!rows.length) {
             tableHtml += `<tr><td colspan="${headers.length}"><div class="intl-empty"><i class="bi bi-inbox"></i>No results for this filter</div></td></tr>`;
@@ -15977,7 +15860,7 @@ async function renderReports() {
             rows.forEach((row, idx) => {
                 const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
                 tableHtml += `<tr style="background:${bg};">`;
-                row.forEach(cell => { tableHtml += `<td style="white-space:nowrap;">${cell}</td>`; });
+                row.forEach(cell => { tableHtml += `<td>${cell}</td>`; });
                 tableHtml += `</tr>`;
             });
         }
